@@ -1,0 +1,127 @@
+# Sidebar manifest for the Axonwall docs.
+#
+# This is the planned navigation, not the live one: this PR ships only the
+# placeholder home page. Entries with `status: planned` have no MDX file
+# yet; they are filled in by the content-migration PRs (PR 2 first).
+# Slugs are the axonwall.com/docs path segment, so the canonical URL of a
+# guide is https://axonwall.com/docs/<slug>.
+#
+# Sections mirror the site's DocsSidebar today; the four monorepo-only
+# guides (proxmox-mini-edge, vault-operator-guide, deployment-architectures,
+# and the merged high-availability guide) are called out with
+# `source: monorepo` so the migration order is visible.
+
+version: 1
+
+sections:
+  - title: Getting Started
+    entries:
+      - title: Overview & Introduction
+        slug: ""
+        status: planned
+      - title: Installation Guide (ISO, UKI, Cloud)
+        slug: ""
+        anchor: installation
+        status: planned
+      - title: Multi-Disk RAID & ZFSBootMenu
+        slug: installer-raid-zfs
+        badge: ZBM
+        status: planned
+      - title: Quickstart & First Boot
+        slug: ""
+        anchor: quickstart
+        status: planned
+      - title: Hardware Compatibility List
+        slug: ""
+        anchor: hardware
+        status: planned
+
+  - title: Architecture & Engine
+    entries:
+      - title: Linux nftables Architecture
+        slug: architecture
+        status: planned
+      - title: Super-Slim Edge NGFW (UEFI UKI)
+        slug: edge-uki-ngfw
+        badge: PID-1
+        status: planned
+      - title: Custom Hardened Kernels & Studio
+        slug: custom-kernel
+        badge: KSPP
+        status: planned
+      - title: Modular Core Roles (5 Roles)
+        slug: modular-architecture
+        badge: Core
+        status: planned
+
+  - title: High Availability (HA)
+    entries:
+      - title: Cluster Overview & 6-Plane Sync
+        slug: high-availability
+        status: planned
+        note: Merged guide — site TSX page is the base; fold in the
+          monorepo Markdown-only steps and the "Mesh WAN Invites" note.
+      - title: 2-Host Setup Walkthrough
+        slug: high-availability
+        anchor: two-host-setup
+        badge: Guide
+        status: planned
+
+  - title: Deployment
+    entries:
+      - title: Deployment Architectures (tier comparison)
+        slug: deployment-architectures
+        status: planned
+        source: monorepo
+        note: Monorepo docs/DEPLOYMENT_ARCHITECTURES.md becomes the
+          single-page tier comparison; the site's three deployment-guides
+          sub-pages stay the detailed guides.
+      - title: Proxmox Mini Edge
+        slug: proxmox-mini-edge
+        status: planned
+        source: monorepo
+        note: Monorepo docs/PROXMOX_MINI_EDGE.md (741 lines) becomes a
+          first-class guide; no site equivalent exists today.
+
+  - title: ZFS NAS & Vault Storage
+    entries:
+      - title: ZFS Storage & Vault Overview
+        slug: zfs-nas-storage
+        status: planned
+      - title: Vault Operator Guide
+        slug: vault-operator-guide
+        status: planned
+        source: monorepo
+        note: Monorepo docs/vault-operator-guide.md (332 lines) becomes a
+          first-class guide; no site equivalent exists today.
+
+  - title: Ring-0 & Host Defense
+    entries:
+      - title: Ghost-in-the-Ring & rkhunter
+        slug: ghost-in-the-ring-rootkits
+        badge: Ring-0
+        status: planned
+      - title: Blackbox Threat-LLM Harvester
+        slug: threat-harvester
+        badge: eBPF+LLM
+        status: planned
+
+  - title: Post-Quantum & VPN
+    entries:
+      - title: Rosenpass Dual-KEM VPN
+        slug: post-quantum-rosenpass
+        badge: PQ-KEM
+        status: planned
+
+  - title: Identity, OpenLDAP & SSO
+    entries:
+      - title: Unified Identity Overview
+        slug: identity-openldap-sso
+        badge: LDAP
+        status: planned
+
+  - title: Kubernetes (K3s) & VOW
+    entries:
+      - title: K3s & OpenEBS Overview
+        slug: k3s-kubernetes
+        status: planned
