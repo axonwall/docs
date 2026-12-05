@@ -1,0 +1,46 @@
+# Axonwall Documentation
+
+This is the placeholder home page. The guides live here eventually — this
+repo is the single source of Axonwall documentation, and guides migrate in
+from `axonwall.com` (today: hand-written TSX pages) and the `axonwall`
+monorepo (today: four Markdown files under `docs/`).
+
+<Callout type="info" title="Migration in progress">
+  Content migration is a later PR (PR 2). This page exists only so the
+  skeleton build has something to render and the MDX pipeline — including
+  the `Callout` and `CodeBlock` components — can be verified end to end.
+</Callout>
+
+## What lives here (planned)
+
+The sidebar order is defined in `nav.yaml` at the repo root. It mirrors the
+sections of `axonwall.com/docs` today, plus the four monorepo guides that
+have no site home yet:
+
+- **Getting Started** — overview, installation, first boot
+- **Architecture & Engine** — nftables, edge UKI, kernels, core roles
+- **High Availability (HA)** — the 2-host setup, currently duplicated
+  between the site and the monorepo
+- **Proxmox Mini Edge** — monorepo-only today, becomes a first-class guide
+- **Vault Operator Guide** — monorepo-only today, becomes a first-class guide
+- **Deployment Architectures** — tier comparison, monorepo-only today
+
+## How to add a guide (later PRs)
+
+1. Add an `.mdx` file under `src/content/docs/<slug>.mdx`.
+2. Add its entry to `nav.yaml` (section, title, slug, anchors, badge).
+3. Add a route under `src/app/<slug>/page.tsx` that renders it and sets
+   its canonical URL with `canonicalDocsUrl('/<slug>')`.
+
+## Canonical URL
+
+`axonwall.com/docs` stays the canonical home of the docs. This site
+(`docs.axonwall.com`) carries a canonical link tag on every page pointing
+at the corresponding `axonwall.com/docs` path. There is no hard redirect;
+that is a separate decision.
+
+<CodeBlock
+  title="Local development"
+  language="bash"
+  code={`pnpm install --frozen-lockfile\npnpm dev    # http://localhost:3002\npnpm build  # static export to out/`}
+/>
