@@ -157,79 +157,79 @@ sections:
       - title: "Ghost-in-the-Ring & rkhunter"
         slug: "ghost-in-the-ring-rootkits"
         badge: "Ring-0"
-        status: planned
+        status: live
       - title: "Blackbox Threat-LLM Harvester"
         slug: "threat-harvester"
         badge: "eBPF+LLM"
-        status: planned
+        status: live
       - title: "Dual-Track SFT & Parquet Export"
         slug: "threat-harvester"
         anchor: "dataset-format"
-        status: planned
+        status: live
       - title: "Host Malware & Integrity Suite"
         slug: "ghost-in-the-ring-rootkits"
         anchor: "host-scanners"
-        status: planned
+        status: live
       - title: "io_uring Syscall-Less Implants"
         slug: "ghost-in-the-ring-rootkits"
         anchor: "io-uring"
-        status: planned
+        status: live
       - title: "eBPF Rootkits & /proc/kcore Audit"
         slug: "ghost-in-the-ring-rootkits"
         anchor: "ebpf-pmu"
-        status: planned
+        status: live
       - title: "CO-RE BPF-LSM & CVE-2026-31431"
         slug: "ghost-in-the-ring-rootkits"
         anchor: "lsm-bpf"
         badge: "LSM"
-        status: planned
+        status: live
 
   - title: "Post-Quantum & VPN"
     entries:
       - title: "Rosenpass Dual-KEM VPN"
         slug: "post-quantum-rosenpass"
         badge: "PQ-KEM"
-        status: planned
+        status: live
       - title: "McEliece 460896 + ML-KEM-512"
         slug: "post-quantum-rosenpass"
         anchor: "architecture"
-        status: planned
+        status: live
       - title: "Peer & PSK Rotation (vpn.yaml)"
         slug: "post-quantum-rosenpass"
         anchor: "configuration"
-        status: planned
+        status: live
       - title: "Headscale WAN Invites & Knock"
         slug: "post-quantum-rosenpass"
         anchor: "headscale-wan-invites"
         badge: "New"
-        status: planned
+        status: live
 
   - title: "Identity, OpenLDAP & SSO"
     entries:
       - title: "Unified Identity Overview"
         slug: "identity-openldap-sso"
         badge: "LDAP"
-        status: planned
+        status: live
       - title: "Embedded OpenLDAP & SSSD"
         slug: "identity-openldap-sso"
         anchor: "openldap-sssd"
-        status: planned
+        status: live
       - title: "RBAC Roles & axonwall-opshell"
         slug: "identity-openldap-sso"
         anchor: "roles-opshell"
-        status: planned
+        status: live
       - title: "Zero-Touch Plugin Federation"
         slug: "identity-openldap-sso"
         anchor: "plugin-federation"
-        status: planned
+        status: live
       - title: "Multi-Provider LDAPS HA Sync"
         slug: "identity-openldap-sso"
         anchor: "ha-syncrepl"
-        status: planned
+        status: live
       - title: "Enterprise OIDC SSO & IAP"
         slug: "identity-openldap-sso"
         anchor: "enterprise-sso"
-        status: planned
+        status: live
 
   - title: "ZFS NAS & Vault Storage"
     entries:
@@ -413,27 +413,27 @@ sections:
     entries:
       - title: "Threat Defense Suite"
         slug: "threat-defense"
-        status: planned
+        status: live
       - title: "Dynamic Threat Feeds"
         slug: "threat-defense"
         anchor: "threat-feeds"
-        status: planned
+        status: live
       - title: "CIDR Minimization & Sets"
         slug: "threat-defense"
         anchor: "cidr-optimization"
-        status: planned
+        status: live
       - title: "DNS Sinkhole (Unbound RPZ)"
         slug: "threat-defense"
         anchor: "dns-sinkhole"
-        status: planned
+        status: live
       - title: "Subdomain Pruning & Overrides"
         slug: "threat-defense"
         anchor: "subdomain-pruning"
-        status: planned
+        status: live
       - title: "Suricata 7+, XDP & CrowdSec"
         slug: "threat-defense"
         anchor: "suricata-crowdsec"
-        status: planned
+        status: live
 
   - title: "Migration Studio"
     entries:
@@ -548,24 +548,24 @@ sections:
     entries:
       - title: "GitOps Architecture"
         slug: "gitops-audit"
-        status: planned
+        status: live
       - title: "Automated Git Versioning"
         slug: "gitops-audit"
         anchor: "versioning"
-        status: planned
+        status: live
       - title: "Etckeeper (/etc Git Audit & Diffs)"
         slug: "gitops-audit"
         anchor: "etckeeper"
         badge: "Git"
-        status: planned
+        status: live
       - title: "Unified Diff Inspection"
         slug: "gitops-audit"
         anchor: "diff-inspection"
-        status: planned
+        status: live
       - title: "1-Click Rollback Lifecycle"
         slug: "gitops-audit"
         anchor: "rollback"
-        status: planned
+        status: live
 
   - title: "API & Terraform"
     entries:
