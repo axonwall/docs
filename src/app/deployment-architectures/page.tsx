@@ -11,10 +11,8 @@ export const metadata: Metadata = {
 
 export default function DeploymentArchitecturesGuide() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-12">
-      <div className="mdx-content">
-        <Guide />
-      </div>
-    </main>
+    <div className="mdx-content">
+      <Guide />
+    </div>
   );
 }
