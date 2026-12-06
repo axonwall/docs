@@ -1,0 +1,89 @@
+# Post-Quantum Rosenpass Dual-KEM WireGuard Mesh
+
+Defend critical site-to-site and SD-Branch tunnels against **Harvest Now, Decrypt Later (HNDL)** quantum adversaries. Axonwall's `rosenpass` plugin pairs user-space **Classic McEliece 460896** (code-based KEM) and **ML-KEM-512 (Kyber-512)** (lattice-based KEM) with the ultra-fast in-kernel Linux `WireGuard` data plane.
+
+<a id="architecture"></a>
+
+## 1. Why Classical X25519 Needs a Dual-KEM Upgrade
+
+Standard WireGuard uses the Noise_IKpsk2 handshake over `Curve25519` (ECDHE) and encrypts transport packets with `ChaCha20-Poly1305`. While symmetric 256-bit `ChaCha20` remains resistant to Grover's quantum search algorithm, `X25519` elliptic-curve key agreement is vulnerable to Shor's algorithm on a Cryptographically Relevant Quantum Computer (CRQC).
+
+By feeding a continuously rotated 256-bit Post-Quantum Pre-Shared Key (`PSK`) derived from two orthogonal mathematical families—**Classic McEliece 460896** (Goppa codes) and **ML-KEM-512 (Kyber-512)** (Module-LWE lattices)—directly into the kernel WireGuard interface every 120 seconds (via anonymous in-RAM `memfdSecret` descriptors so ephemeral PSKs never touch disk), Axonwall achieves post-quantum forward secrecy and fail-closed boot protection (`failClosedBootGuard: true`) without sacrificing a single megabit of in-kernel WireGuard throughput.
+
+<CodeBlock title="Hybrid Rosenpass Dual-KEM + Kernel WireGuard Architecture" language="text" code={`+-------------------------------------------------------------------------+
+|  USERSPACE CONTROL PLANE: rosenpass daemon (UDP :9999)                  |
+|  • Classic McEliece 460896 (Code-Based KEM — 524 KB Static Public Key)  |
+|  • ML-KEM-512 / Kyber-512 (Lattice-Based Ephemeral KEM)                 |
+|  • Blake2b Key Derivation -> Rotates 256-bit PSK every 120s (memfd)     |
++------------------------------------+------------------------------------+
+                                     | wg set wg0 peer <PUB> preshared-key
+                                     v
++-------------------------------------------------------------------------+
+|  LINUX KERNEL DATA PLANE: wireguard.ko (UDP :51820)                     |
+|  • Noise_IKpsk2 (X25519 + Rosenpass PQ-PSK, fail-closed boot guard)     |
+|  • ChaCha20-Poly1305 SIMD / AVX-512 Wire-Speed Packet Encryption        |
++-------------------------------------------------------------------------+`} />
+
+<a id="configuration"></a>
+
+## 2. Configuring Post-Quantum Rosenpass Peers
+
+Enable the `rosenpass` plugin via `sudo axonwallctl plugin enable rosenpass` (or in [/system/plugins](/system/plugins)), then declare your Rosenpass listener and peers under `rosenpass:` inside `/etc/axonwall/vpn.yaml`:
+
+<CodeBlock title="/etc/axonwall/vpn.yaml — RosenpassConfigSchema" language="yaml" code={`rosenpass:
+  enabled: true
+  listenPort: 9999
+  listenAddresses:
+    - 0.0.0.0:9999
+  wgDevice: wg0
+  verbosity: Quiet
+  rekeyIntervalSeconds: 120
+  failClosedBootGuard: true
+  memfdSecret: true
+  publicKeyPath: /etc/rosenpass/pq.pk
+  secretKeyPath: /etc/rosenpass/pq.sk
+  peers:
+    - name: hq-zurich-core01
+      wgPeerPublicKey: 7xK9pL2mN4qR8sT1vW3xY5zA7bC9dE1fG3hJ5kL7mN0=
+      endpoint: 198.51.100.10:9999
+      pqPublicKeyPath: /etc/rosenpass/peers/hq-zurich-core01.pq.pk`} />
+
+<Callout type="tip" title="Three Ways to Manage Rosenpass Keys & Peers">
+- **Web Console:** Navigate to [/vpn/rosenpass](/vpn/rosenpass) to generate Classic McEliece 460896 + ML-KEM-512 keypairs, export peer public keys, and monitor live PSK rotation epochs.
+- **Neovim Super Configurator & Standalone TUI:** Run `axonwall-config vpn` to edit `/etc/axonwall/vpn.yaml` , or launch `axonwall-tui` and open Tab `[5] Services & PQ` (press `[g]` for PQ keypair generation, or `[w]` to isolate/cycle the target WireGuard interface such as `wg6` ). In the Web Console ( **VPN → Rosenpass** ), use **+ Isolate WG** to create a dedicated WireGuard interface so `wg0` remains an untouched recovery path.
+- **CLI Verification:** Run `sudo systemctl status axonwall-rosenpass` and `sudo wg show wg0` to confirm active `preshared key: (hidden)` injection.
+</Callout>
+
+<a id="headscale-wan-invites"></a>
+
+## 3. Headscale Mesh VPN: Hardened WAN Invites & Stateful Port Knocking
+
+Onboard remote users to your private Headscale WireGuard mesh directly from the WAN without exposing the Axonwall Admin Console (`/login`, `/lobby`, or `/vpn`). When `headscale.wanInvite.enabled` is active in `/etc/axonwall/vpn.yaml` (or [/vpn/mesh](/vpn/mesh)), Axonwall layers five defenses automatically:
+
+**SNI-Pinned HAProxy Allowlist + Auto-Closing Window**
+
+Dedicated TLS frontend `fe_headscale_wan_invite` pins both TLS SNI and HTTP `Host`, sanitizes forwarding headers, rejects traversal patterns, and issues `http-request silent-drop` for everything outside `/invite/*`, static assets, and `/api/v1/vpn/mesh/invites/{preview,redeem}`. With `autoWindow: true`, `HeadscaleWanGateManager` opens `headscale_wan_window_ports` in `nftables` only while unexpired pending invites exist (zero open WAN ports at rest).
+
+**Kernel Port Knocking, Out-of-Band PIN & Single-Page Setup**
+
+Enable optional kernel-native UDP or TCP SYN port knocking (`headscale_knock_s*` → `headscale_knock_allow_v4/v6`), optional `allowedCidrs` restrictions, and scrypt-hashed 6-digit `requirePin` codes (auto-revoking the invite after 5 wrong guesses). Redemption renders the `tailscale up --login-server=... --authkey=...` command and scannable QR code directly on `/invite/[token]`.
+
+<CodeBlock title="/etc/axonwall/vpn.yaml — Headscale WAN Invite & Stateful Port Knocking" language="yaml" code={`headscale:
+  enabled: true
+  magicDnsDomain: tailnet.example.com
+  serverUrl: https://vpn.example.com
+  wanInvite:
+    enabled: true
+    hostname: join.example.com
+    bindPort: 8443
+    certName: hub
+    autoWindow: true
+    requirePin: true
+    allowedCidrs: []
+    exposeHeadscaleControl: false
+    portKnocking:
+      enabled: true
+      protocol: udp
+      sequence: [41821, 52913, 38477]
+      stepTimeoutSec: 15
+      openDurationSec: 900`} />
