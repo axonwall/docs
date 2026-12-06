@@ -140,6 +140,12 @@ Manage cluster scheduling boundaries directly from [/k3s/cluster](/k3s/cluster) 
 
 <a id="userns-bpf-tokens"></a>
 
+## Runtime Hardening, BPF-LSM Allowlist & VOW Operator Bootstrap
+
+- **`LimitMEMLOCK=infinity` & Dynamic `runc` Allowlist**: Both `k3s.service` and `k3s-agent.service` configure `LimitMEMLOCK=infinity`, while `LsmGuardManager` in `axonwalld` automatically allowlists `k3s`, `crun`, `tc`, `/var/lib/rancher/k3s/data/current/bin/runc`, and dynamically unpacked `/var/lib/rancher/k3s/data/*/bin/runc` binaries (`RefreshAllowlist()`) around K3s restarts so cgroupv2 eBPF device hooks load cleanly under enforcing BPF-LSM.
+- **Single-Node Etcd Peer IP Drift Recovery**: When migrating a primary LAN IP on standalone `cluster-init: true` servers (`k3sConfigJoinsRemoteServer == false`), `maybeHealSingleNodeEtcdPeerIpDrift` polls K3s logs across a 12-second window even when HA VRRP uses `role: backup` with an empty `peerAddress`.
+- **Automatic VOW Operator Bootstrap**: `ApplyVowConfig` stages daemon-trusted `01-axonwall-vow-operators.yaml` (`HelmChart` installers for `argocd` and/or `flux2`) whenever `axonwall-vow.yaml` references `argoproj.io/` or `toolkit.fluxcd.io/` custom resources.
+
 ## Linux 6.9+ User Namespaces (\`hostUsers: false\`) & \`BPF_TOKEN\` Pods
 
 Setting `enableUserNamespaces: true` in `/etc/axonwall/k3s.yaml` compiles `UserNamespacesSupport=true` across `kube-apiserver` and `kubelet` in `/etc/rancher/k3s/config.yaml`. Combined with `bpfTokenProfiles`, K3s workloads can run inside isolated User Namespaces (`hostUsers: false`) and mount a delegated `bpffs` directory at `/sys/fs/bpf` with `LIBBPF_BPF_TOKEN_PATH=/sys/fs/bpf`—loading XDP/TC/Socket networking eBPF programs while Axonwall BPF-LSM blocks `kprobe/tracepoint/lsm` Ring-0 memory reads:

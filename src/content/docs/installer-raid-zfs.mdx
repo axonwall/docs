@@ -221,8 +221,9 @@ For systems seeking a lightweight, in-kernel Copy-on-Write alternative to ZFSBoo
 The active OS root resides on subvolume `@`, while snapshots, logs, and persistent appliance state live on sibling subvolumes so rolling back the OS never erases audit logs, snapshots, or configuration:
 
 - `@` &rarr; `/` (Root filesystem)
-- `@snapshots` &rarr; `/.snapshots` (Snapper timelines & pre/post pairs)
+- `@snapshots` &rarr; `/.snapshots` (Snapper timelines & pre/post pairs; default retention `NUMBER_LIMIT="10"`, `TIMELINE_LIMIT_HOURLY="4"`, `DAILY="5"`, `WEEKLY="2"`, `MONTHLY="1"`)
 - `@var_log` &rarr; `/var/log` (Audit & syslog persistence)
+- `@var_lib_rancher` &rarr; `/var/lib/rancher` (Isolated K3s/containerd layer storage so root snapshots never pin stale container layers)
 - `@var_lib_axonwall` &rarr; `/var/lib/axonwall` (or LUKS2 `axon_data` )
 
 **Pre/Post Updates & GRUB Rollback**

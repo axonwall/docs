@@ -58,7 +58,7 @@ Export or inspect canonical `<domain type='kvm'>` Libvirt XML (`axonwallctl virt
 
 ## 2. Lightweight LXC System Containers
 
-For near-zero overhead Linux system services that share the hardened Axonwall kernel while retaining full `systemd` / OpenRC init userlands, `LxcContainerSchema` provisions isolated containers (`ctid` `100–99999`) directly onto native OpenZFS filesystem datasets. The optional `lxc` extension plugin backs `lxcbr0` (`10.0.3.0/24`) with Kea DHCPv4 instead of `lxc-net`  `dnsmasq` to avoid UDP/67 (DHCP) and UDP/53 (Unbound DNS) port conflicts:
+For near-zero overhead Linux system services that share the hardened Axonwall kernel while retaining full `systemd` / OpenRC init userlands, `LxcContainerSchema` provisions isolated containers (`ctid` `100–99999`) directly onto native OpenZFS filesystem datasets. The optional `lxc` extension plugin backs `lxcbr0` (`10.0.3.1/24`) with Kea DHCPv4 and Unbound DNS while masking `lxc-net.service` (`USE_LXC_BRIDGE="false"` in `/etc/default/lxc-net`) across daemon startup, `postinst`, ISO hooks, and ZBM upgrades so `lxc.service`'s `Wants=lxc-net.service` never launches a conflicting `dnsmasq` on UDP/67 (DHCP) or UDP/53 (DNS):
 
 | Schema Field | Default | Isolation & Storage Behavior |
 | --- | --- | --- |
