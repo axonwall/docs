@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/* Theme variables consumed by the MDX components (Callout, CodeBlock,
+   DeploymentCharts), which were ported from axonwall.com's docs shell.
+   Values mirror the site's default (dark) theme so the components render
+   the same on docs.axonwall.com. */
+:root {
+  --theme-bg: #09090b;
+  --theme-text: #f4f4f5;
+  --theme-text-muted: #a1a1aa;
+  --theme-card: #18181b;
+  --theme-border: #27272a;
+  --theme-accent: #10b981;
+  --theme-accent-hover: #34d399;
+  --theme-ring: #06b6d4;
+}
+
 /* Minimal prose styling for MDX content. The site (axonwall.com) owns the
    full docs theme; this is a placeholder shell for the docs repo's own
    Pages build (docs.axonwall.com). */

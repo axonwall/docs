@@ -1,119 +1,614 @@
 # Sidebar manifest for the Axonwall docs.
 #
-# Entries with `status: live` have an MDX file under src/content/docs/
-# and a route under src/app/<slug>/. Entries with `status: planned` have
-# no MDX file yet; they are filled in by the content-migration PRs
-# (PR 2 migrated the four monorepo guides; the site TSX guides follow
-# in later batches). Slugs are the axonwall.com/docs path segment, so the
-# canonical URL of a guide is https://axonwall.com/docs/<slug>.
+# Generated from axonwall.com's DocsSidebar.tsx (extract-nav.mjs) so the
+# sidebar and nav.yaml cannot drift. Entries with `status: live` have an
+# MDX file under src/content/docs/ and a route under src/app/<slug>/.
+# Entries with `status: planned` have no MDX file yet; they are filled
+# in by the content-migration PRs. Slugs are the axonwall.com/docs path
+# segment, so the canonical URL of a guide is
+# https://axonwall.com/docs/<slug>. Anchors are the <a id="..."></a>
+# targets inside the guide's MDX file.
 #
-# Sections mirror the site's DocsSidebar today; the four monorepo-only
-# guides (proxmox-mini-edge, vault-operator-guide, deployment-architectures,
-# and the merged high-availability guide) are called out with
+# Sections mirror the site's DocsSidebar; the four monorepo-only guides
+# (proxmox-mini-edge, vault-operator-guide, deployment-architectures, and
+# the merged high-availability guide) are called out with
 # `source: monorepo` so the migration order is visible.
-
+#
+# The docs site's sidebar (src/components/DocsSidebar.tsx) renders this
+# file; axonwall.com's DocsSidebar reads the same file from the docs
+# submodule. Planned entries render as muted text (docs site) and are
+# not linked.
+#
 version: 1
 
 sections:
-  - title: Getting Started
+  - title: "Getting Started"
     entries:
-      - title: Overview & Introduction
+      - title: "Overview & Introduction"
         slug: ""
-        status: planned
-      - title: Installation Guide (ISO, UKI, Cloud)
-        slug: ""
-        anchor: installation
-        status: planned
-      - title: Multi-Disk RAID & ZFSBootMenu
-        slug: installer-raid-zfs
-        badge: ZBM
-        status: planned
-      - title: Quickstart & First Boot
-        slug: ""
-        anchor: quickstart
-        status: planned
-      - title: Hardware Compatibility List
-        slug: ""
-        anchor: hardware
-        status: planned
-
-  - title: Architecture & Engine
-    entries:
-      - title: Linux nftables Architecture
-        slug: architecture
-        status: planned
-      - title: Super-Slim Edge NGFW (UEFI UKI)
-        slug: edge-uki-ngfw
-        badge: PID-1
-        status: planned
-      - title: Custom Hardened Kernels & Studio
-        slug: custom-kernel
-        badge: KSPP
-        status: planned
-      - title: Modular Core Roles (5 Roles)
-        slug: modular-architecture
-        badge: Core
-        status: planned
-
-  - title: High Availability (HA)
-    entries:
-      - title: Cluster Overview & 6-Plane Sync
-        slug: high-availability
         status: live
-      - title: 2-Host Setup Walkthrough
-        slug: high-availability
-        anchor: two-host-setup
-        badge: Guide
-        status: live
+      - title: "Installation Guide (ISO, UKI, Cloud)"
+        slug: ""
+        anchor: "installation"
+        status: planned
+      - title: "Multi-Disk RAID & ZFSBootMenu"
+        slug: "installer-raid-zfs"
+        badge: "ZBM"
+        status: planned
+      - title: "Btrfs + Snapper Root"
+        slug: "installer-raid-zfs"
+        anchor: "btrfs-snapper"
+        badge: "Btrfs"
+        status: planned
+      - title: "Minimal Edition (Low Surface)"
+        slug: "installer-raid-zfs"
+        anchor: "minimal-edition"
+        badge: "Min"
+        status: planned
+      - title: "Barebones K3s + Storage Edition"
+        slug: "installer-raid-zfs"
+        anchor: "k3s-storage-edition"
+        badge: "K3s"
+        status: planned
+      - title: "Quickstart & First Boot"
+        slug: ""
+        anchor: "quickstart"
+        status: planned
+      - title: "Hardware Compatibility List"
+        slug: ""
+        anchor: "hardware"
+        status: planned
 
-  - title: Deployment
+  - title: "Deployment Topologies"
     entries:
-      - title: Deployment Architectures (tier comparison)
-        slug: deployment-architectures
+      - title: "Deployment Architectures (tier comparison)"
+        slug: "deployment-architectures"
         status: live
         source: monorepo
-      - title: Proxmox Mini Edge
-        slug: proxmox-mini-edge
+      - title: "Architecture & Tier Comparison"
+        slug: "deployment-guides"
+        badge: "Charts"
         status: live
-        source: monorepo
-
-  - title: ZFS NAS & Vault Storage
-    entries:
-      - title: ZFS Storage & Vault Overview
-        slug: zfs-nas-storage
-        status: planned
-      - title: Vault Operator Guide
-        slug: vault-operator-guide
+      - title: "1. Home-Lab All-in-One (vUKI)"
+        slug: "deployment-guides/homelab-all-in-one"
+        badge: "zeus"
+        status: live
+      - title: "2. Midrange + Vault + K3s Fleet"
+        slug: "deployment-guides/midrange-cluster"
+        badge: "Vault"
+        status: live
+      - title: "3. Production Data Center HA"
+        slug: "deployment-guides/production-datacenter"
+        badge: "DC-HA"
+        status: live
+      - title: "Proxmox Mini Edge"
+        slug: "proxmox-mini-edge"
         status: live
         source: monorepo
 
-  - title: Ring-0 & Host Defense
+  - title: "Architecture & Engine"
     entries:
-      - title: Ghost-in-the-Ring & rkhunter
-        slug: ghost-in-the-ring-rootkits
-        badge: Ring-0
+      - title: "Linux nftables Architecture"
+        slug: "architecture"
         status: planned
-      - title: Blackbox Threat-LLM Harvester
-        slug: threat-harvester
-        badge: eBPF+LLM
+      - title: "Super-Slim Edge NGFW (UEFI UKI)"
+        slug: "edge-uki-ngfw"
+        badge: "PID-1"
+        status: planned
+      - title: "Custom Hardened Kernels & Studio"
+        slug: "custom-kernel"
+        badge: "KSPP"
+        status: planned
+      - title: "Modular Core Roles (5 Roles)"
+        slug: "modular-architecture"
+        badge: "Core"
+        status: planned
+      - title: "Multi-Core vs FreeBSD pf"
+        slug: "architecture"
+        anchor: "comparison"
+        status: planned
+      - title: "Junos Commit-Confirm Rollback"
+        slug: "architecture"
+        anchor: "commit-confirm"
+        status: planned
+      - title: "A/B Dual-Root & ZFSBootMenu Modes"
+        slug: "architecture"
+        anchor: "ab-dual-root"
+        status: planned
+      - title: "Privileged Go Daemon (axonwalld)"
+        slug: "architecture"
+        anchor: "daemon"
         status: planned
 
-  - title: Post-Quantum & VPN
+  - title: "High Availability (HA)"
     entries:
-      - title: Rosenpass Dual-KEM VPN
-        slug: post-quantum-rosenpass
-        badge: PQ-KEM
+      - title: "Cluster Overview & 6-Plane Sync"
+        slug: "high-availability"
+        status: live
+      - title: "2-Host Setup Walkthrough"
+        slug: "high-availability"
+        anchor: "two-host-setup"
+        badge: "Guide"
+        status: live
+      - title: "HA PKI & mTLS Security"
+        slug: "high-availability"
+        anchor: "pki-mtls"
+        status: live
+      - title: "Keepalived VRRP v2/v3"
+        slug: "high-availability"
+        anchor: "keepalived"
+        status: live
+      - title: "conntrackd Stateful Sync"
+        slug: "high-availability"
+        anchor: "conntrackd"
+        status: live
+      - title: "ZFS, OpenLDAP, SQLite & K3s Sync"
+        slug: "high-availability"
+        anchor: "zfs-k3s-sync"
+        badge: "HA"
+        status: live
+      - title: "Zero-Drop TCP & VoIP Failover"
+        slug: "high-availability"
+        anchor: "failover"
+        status: live
+
+  - title: "Ring-0 & Host Defense"
+    entries:
+      - title: "Ghost-in-the-Ring & rkhunter"
+        slug: "ghost-in-the-ring-rootkits"
+        badge: "Ring-0"
+        status: planned
+      - title: "Blackbox Threat-LLM Harvester"
+        slug: "threat-harvester"
+        badge: "eBPF+LLM"
+        status: planned
+      - title: "Dual-Track SFT & Parquet Export"
+        slug: "threat-harvester"
+        anchor: "dataset-format"
+        status: planned
+      - title: "Host Malware & Integrity Suite"
+        slug: "ghost-in-the-ring-rootkits"
+        anchor: "host-scanners"
+        status: planned
+      - title: "io_uring Syscall-Less Implants"
+        slug: "ghost-in-the-ring-rootkits"
+        anchor: "io-uring"
+        status: planned
+      - title: "eBPF Rootkits & /proc/kcore Audit"
+        slug: "ghost-in-the-ring-rootkits"
+        anchor: "ebpf-pmu"
+        status: planned
+      - title: "CO-RE BPF-LSM & CVE-2026-31431"
+        slug: "ghost-in-the-ring-rootkits"
+        anchor: "lsm-bpf"
+        badge: "LSM"
         status: planned
 
-  - title: Identity, OpenLDAP & SSO
+  - title: "Post-Quantum & VPN"
     entries:
-      - title: Unified Identity Overview
-        slug: identity-openldap-sso
-        badge: LDAP
+      - title: "Rosenpass Dual-KEM VPN"
+        slug: "post-quantum-rosenpass"
+        badge: "PQ-KEM"
+        status: planned
+      - title: "McEliece 460896 + ML-KEM-512"
+        slug: "post-quantum-rosenpass"
+        anchor: "architecture"
+        status: planned
+      - title: "Peer & PSK Rotation (vpn.yaml)"
+        slug: "post-quantum-rosenpass"
+        anchor: "configuration"
+        status: planned
+      - title: "Headscale WAN Invites & Knock"
+        slug: "post-quantum-rosenpass"
+        anchor: "headscale-wan-invites"
+        badge: "New"
         status: planned
 
-  - title: Kubernetes (K3s) & VOW
+  - title: "Identity, OpenLDAP & SSO"
     entries:
-      - title: K3s & OpenEBS Overview
-        slug: k3s-kubernetes
+      - title: "Unified Identity Overview"
+        slug: "identity-openldap-sso"
+        badge: "LDAP"
         status: planned
+      - title: "Embedded OpenLDAP & SSSD"
+        slug: "identity-openldap-sso"
+        anchor: "openldap-sssd"
+        status: planned
+      - title: "RBAC Roles & axonwall-opshell"
+        slug: "identity-openldap-sso"
+        anchor: "roles-opshell"
+        status: planned
+      - title: "Zero-Touch Plugin Federation"
+        slug: "identity-openldap-sso"
+        anchor: "plugin-federation"
+        status: planned
+      - title: "Multi-Provider LDAPS HA Sync"
+        slug: "identity-openldap-sso"
+        anchor: "ha-syncrepl"
+        status: planned
+      - title: "Enterprise OIDC SSO & IAP"
+        slug: "identity-openldap-sso"
+        anchor: "enterprise-sso"
+        status: planned
+
+  - title: "ZFS NAS & Vault Storage"
+    entries:
+      - title: "ZFS Storage & Vault Overview"
+        slug: "zfs-nas-storage"
+        status: planned
+      - title: "ZFS Pools, Special VDEV & TRIM"
+        slug: "zfs-nas-storage"
+        anchor: "pools"
+        status: planned
+      - title: "Datasets, AES-256 & Zvols"
+        slug: "zfs-nas-storage"
+        anchor: "datasets"
+        badge: "AES"
+        status: planned
+      - title: "SMB3, Time Machine & WSDD2"
+        slug: "zfs-nas-storage"
+        anchor: "smb"
+        status: planned
+      - title: "NFSv4 Exports & iSCSI Targets"
+        slug: "zfs-nas-storage"
+        anchor: "nfs-iscsi"
+        status: planned
+      - title: "Snapshots, Rollback & Cloud Sync"
+        slug: "zfs-nas-storage"
+        anchor: "snapshots"
+        status: planned
+      - title: "ARC/L2ARC/ZIL Kstats & MCP"
+        slug: "zfs-nas-storage"
+        anchor: "arc-zil-telemetry"
+        badge: "Kstat"
+        status: planned
+      - title: "Vault Operator Guide"
+        slug: "vault-operator-guide"
+        status: live
+        source: monorepo
+
+  - title: "Kubernetes (K3s) & VOW"
+    entries:
+      - title: "K3s & OpenEBS Overview"
+        slug: "k3s-kubernetes"
+        status: planned
+      - title: "Browser K9s & Node Taints"
+        slug: "k3s-kubernetes"
+        anchor: "browser-k9s"
+        badge: "K9s"
+        status: planned
+      - title: "Cilium eBPF CNI & Etcd Snapshots"
+        slug: "k3s-kubernetes"
+        anchor: "cilium-etcd"
+        badge: "eBPF"
+        status: planned
+      - title: "Vigilant Octo Waffle GitOps PaaS"
+        slug: "vigilant-octo-waffle"
+        badge: "GitOps"
+        status: planned
+      - title: "WireGuard Flannel Mesh"
+        slug: "k3s-kubernetes"
+        anchor: "wireguard"
+        status: planned
+      - title: "Automated 2-Node HA Join"
+        slug: "k3s-kubernetes"
+        anchor: "ha-join"
+        badge: "HA"
+        status: planned
+      - title: "Kubeconfig Sync (axonwall-kubeconfig)"
+        slug: "k3s-kubernetes"
+        anchor: "kubeconfig"
+        badge: "CLI"
+        status: planned
+      - title: "UserNS & BPF_TOKEN Pods (6.9+)"
+        slug: "k3s-kubernetes"
+        anchor: "userns-bpf-tokens"
+        badge: "BPF"
+        status: planned
+      - title: "OpenEBS ZFS-LocalPV CSI"
+        slug: "k3s-kubernetes"
+        anchor: "zfs-localpv"
+        status: planned
+      - title: "OpenEBS Mayastor NVMe-oF HA"
+        slug: "k3s-kubernetes"
+        anchor: "mayastor"
+        status: planned
+
+  - title: "KVM & LXC Hypervisor"
+    entries:
+      - title: "Hypervisor Overview (core-virt)"
+        slug: "kvm-lxc-hypervisor"
+        badge: "KVM"
+        status: planned
+      - title: "KVM/QEMU VMs, TPM2 & noVNC"
+        slug: "kvm-lxc-hypervisor"
+        anchor: "kvm-vms"
+        status: planned
+      - title: "VirtioFS, Clones, Migrate & XML"
+        slug: "kvm-lxc-hypervisor"
+        anchor: "clones-migration-xml"
+        badge: "Libvirt"
+        status: planned
+      - title: "LXC System Containers"
+        slug: "kvm-lxc-hypervisor"
+        anchor: "lxc-containers"
+        status: planned
+      - title: "Unprivileged LXC BPF_TOKEN"
+        slug: "kvm-lxc-hypervisor"
+        anchor: "lxc-bpf-token"
+        badge: "6.9+"
+        status: planned
+      - title: "PCIe VFIO, SR-IOV & VXLAN SDN"
+        slug: "kvm-lxc-hypervisor"
+        anchor: "vfio-sriov"
+        status: planned
+      - title: "Hosted Virtual Edge NGFW UKI"
+        slug: "kvm-lxc-hypervisor"
+        anchor: "hosted-edge"
+        status: planned
+      - title: "Cloud-Init Export & ZFS Backups"
+        slug: "kvm-lxc-hypervisor"
+        anchor: "cloud-init-backups"
+        status: planned
+
+  - title: "Vigilante Autonomous SOC"
+    entries:
+      - title: "Vigilante Cyber Ops (core-vigilante)"
+        slug: "vigilante-cyber-ops"
+        badge: "SOC"
+        status: planned
+      - title: "BattleStation & 12 K3s Modules"
+        slug: "vigilante-cyber-ops"
+        anchor: "battlestation"
+        status: planned
+      - title: "Kernel SOAR & Ransomware Freeze"
+        slug: "vigilante-cyber-ops"
+        anchor: "soar-containment"
+        status: planned
+      - title: "Deception Mesh & Honeytokens"
+        slug: "vigilante-cyber-ops"
+        anchor: "deception-mesh"
+        status: planned
+      - title: "Merkle ZFS Evidence Vault & Lake"
+        slug: "vigilante-cyber-ops"
+        anchor: "evidence-vault"
+        status: planned
+      - title: "Threat Federation & 106-Tool MCP"
+        slug: "vigilante-cyber-ops"
+        anchor: "federation-mcp"
+        status: planned
+
+  - title: "Sovereign AI, MCP & CLI"
+    entries:
+      - title: "MCP Security AI Control & Leases"
+        slug: "mcp-ai-control"
+        badge: "MCP"
+        status: planned
+      - title: "Kill Switch, Scopes & Blast Radius"
+        slug: "mcp-ai-control"
+        anchor: "blast-radius"
+        status: planned
+      - title: "Tactical Leases & Hash Audit Chain"
+        slug: "mcp-ai-control"
+        anchor: "tactical-leases"
+        status: planned
+      - title: "Eluvix Sovereign AI Router & DLP"
+        slug: "eluvix-ai-router"
+        badge: "DLP"
+        status: planned
+      - title: "Neovim Super Configurator & TUI"
+        slug: "cli-super-configurator"
+        badge: "TUI"
+        status: planned
+      - title: "NastyMap Topology Simulator"
+        slug: "cli-super-configurator"
+        anchor: "nastymap-tui"
+        status: planned
+      - title: "ZSH Power-User Workstation"
+        slug: "cli-super-configurator"
+        anchor: "zsh-workstation"
+        status: planned
+
+  - title: "Threat Defense & DNS"
+    entries:
+      - title: "Threat Defense Suite"
+        slug: "threat-defense"
+        status: planned
+      - title: "Dynamic Threat Feeds"
+        slug: "threat-defense"
+        anchor: "threat-feeds"
+        status: planned
+      - title: "CIDR Minimization & Sets"
+        slug: "threat-defense"
+        anchor: "cidr-optimization"
+        status: planned
+      - title: "DNS Sinkhole (Unbound RPZ)"
+        slug: "threat-defense"
+        anchor: "dns-sinkhole"
+        status: planned
+      - title: "Subdomain Pruning & Overrides"
+        slug: "threat-defense"
+        anchor: "subdomain-pruning"
+        status: planned
+      - title: "Suricata 7+, XDP & CrowdSec"
+        slug: "threat-defense"
+        anchor: "suricata-crowdsec"
+        status: planned
+
+  - title: "Migration Studio"
+    entries:
+      - title: "9-Vendor Appliance Importer"
+        slug: "migration"
+        badge: "9x"
+        status: planned
+      - title: "Proxmox VE & TrueNAS SCALE"
+        slug: "migration"
+        anchor: "proxmox-truenas"
+        badge: "New"
+        status: planned
+      - title: "pfSense & OPNsense XML"
+        slug: "migration"
+        anchor: "pfsense-opnsense"
+        status: planned
+      - title: "Cisco, VyOS, MikroTik & Linux"
+        slug: "migration"
+        anchor: "cisco-asa"
+        status: planned
+      - title: "Rule Shadowing & Dead Rules"
+        slug: "migration"
+        anchor: "shadowing-algorithm"
+        status: planned
+      - title: "Subnet Collision Detection"
+        slug: "migration"
+        anchor: "subnet-collisions"
+        status: planned
+      - title: "Cherry-Pick Selective Merge"
+        slug: "migration"
+        anchor: "selective-merge"
+        status: planned
+
+  - title: "Live Observability"
+    entries:
+      - title: "Observability & Tracing"
+        slug: "observability"
+        badge: "eBPF"
+        status: planned
+      - title: "Central Analytics Offload"
+        slug: "observability"
+        anchor: "central-analytics"
+        badge: "New"
+        status: planned
+      - title: "NetFlow / IPFIX / sFlow Studio"
+        slug: "observability"
+        anchor: "netflow-collector"
+        status: planned
+      - title: "Metrics, Logs & Traces"
+        slug: "observability"
+        anchor: "metrics-logs-traces"
+        status: planned
+      - title: "Container Network & FS I/O"
+        slug: "observability"
+        anchor: "container-tracking"
+        status: planned
+      - title: "K3s Cluster Troubleshooting"
+        slug: "observability"
+        anchor: "kubernetes-troubleshooting"
+        status: planned
+      - title: "Coroot eBPF APM & RCA"
+        slug: "observability"
+        anchor: "coroot-apm"
+        badge: "APM"
+        status: planned
+      - title: "Live eBPF Visuals & Inventory"
+        slug: "observability"
+        anchor: "ebpf-visualizations"
+        badge: "New"
+        status: planned
+      - title: "Linux 6.9+ BPF_TOKEN & Dual XDP"
+        slug: "observability"
+        anchor: "bpf-token-delegation"
+        badge: "6.9+"
+        status: planned
+      - title: "eBPF & NFLOG Kernel Tap"
+        slug: "observability"
+        anchor: "kernel-tap"
+        status: planned
+      - title: "Real-Time Protocol Dissectors"
+        slug: "observability"
+        anchor: "dissectors"
+        status: planned
+      - title: "SSE Packet Stream Endpoint"
+        slug: "observability"
+        anchor: "sse-streaming"
+        status: planned
+      - title: "VictoriaMetrics & ClickHouse Flows"
+        slug: "observability"
+        anchor: "victoriametrics"
+        status: planned
+
+  - title: "Appliance & Telemetry"
+    entries:
+      - title: "Hardware Monitoring Overview"
+        slug: "hardware-telemetry"
+        status: planned
+      - title: "HWMON Sensors (Temp/Fan/Volt)"
+        slug: "hardware-telemetry"
+        anchor: "hwmon"
+        status: planned
+      - title: "SFP+/QSFP Optical DOM (ethtool)"
+        slug: "hardware-telemetry"
+        anchor: "optical-dom"
+        status: planned
+      - title: "Diagnostic Shell & Serial Console"
+        slug: "hardware-telemetry"
+        anchor: "web-terminal"
+        status: planned
+
+  - title: "GitOps & /etc Audit"
+    entries:
+      - title: "GitOps Architecture"
+        slug: "gitops-audit"
+        status: planned
+      - title: "Automated Git Versioning"
+        slug: "gitops-audit"
+        anchor: "versioning"
+        status: planned
+      - title: "Etckeeper (/etc Git Audit & Diffs)"
+        slug: "gitops-audit"
+        anchor: "etckeeper"
+        badge: "Git"
+        status: planned
+      - title: "Unified Diff Inspection"
+        slug: "gitops-audit"
+        anchor: "diff-inspection"
+        status: planned
+      - title: "1-Click Rollback Lifecycle"
+        slug: "gitops-audit"
+        anchor: "rollback"
+        status: planned
+
+  - title: "API & Terraform"
+    entries:
+      - title: "REST, SSE & IPC Reference"
+        slug: "api-reference"
+        status: planned
+      - title: "Live Packet Stream (/events/packets)"
+        slug: "api-reference"
+        anchor: "packets"
+        status: planned
+      - title: "Fleet ZTP & MCP Endpoints"
+        slug: "api-reference"
+        anchor: "fleet-mcp"
+        status: planned
+      - title: "Privileged Agent Socket IPC"
+        slug: "api-reference"
+        anchor: "agent-socket"
+        status: planned
+      - title: "Terraform / OpenTofu Provider"
+        slug: "api-reference"
+        anchor: "terraform"
+        badge: "IaC"
+        status: planned
+
+  - title: "Theming & Ecosystem"
+    entries:
+      - title: "Theme Architecture & Engine"
+        slug: "themes"
+        status: planned
+      - title: "Creating Custom Themes"
+        slug: "themes"
+        anchor: "creating-themes"
+        status: planned
+      - title: "Building a Theme Repository"
+        slug: "themes"
+        anchor: "theme-repositories"
+        status: planned
+      - title: "Importing via Repo URL / File"
+        slug: "themes"
+        anchor: "importing"
+        status: planned
+      - title: "Winnegans Compatibility"
+        slug: "themes"
+        anchor: "winnegans-compatibility"
+        status: planned
+
