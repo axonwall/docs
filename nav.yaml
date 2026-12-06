@@ -34,22 +34,22 @@ sections:
       - title: "Multi-Disk RAID & ZFSBootMenu"
         slug: "installer-raid-zfs"
         badge: "ZBM"
-        status: planned
+        status: live
       - title: "Btrfs + Snapper Root"
         slug: "installer-raid-zfs"
         anchor: "btrfs-snapper"
         badge: "Btrfs"
-        status: planned
+        status: live
       - title: "Minimal Edition (Low Surface)"
         slug: "installer-raid-zfs"
         anchor: "minimal-edition"
         badge: "Min"
-        status: planned
+        status: live
       - title: "Barebones K3s + Storage Edition"
         slug: "installer-raid-zfs"
         anchor: "k3s-storage-edition"
         badge: "K3s"
-        status: planned
+        status: live
       - title: "Quickstart & First Boot"
         slug: ""
         anchor: "quickstart"
@@ -90,35 +90,35 @@ sections:
     entries:
       - title: "Linux nftables Architecture"
         slug: "architecture"
-        status: planned
+        status: live
       - title: "Super-Slim Edge NGFW (UEFI UKI)"
         slug: "edge-uki-ngfw"
         badge: "PID-1"
-        status: planned
+        status: live
       - title: "Custom Hardened Kernels & Studio"
         slug: "custom-kernel"
         badge: "KSPP"
-        status: planned
+        status: live
       - title: "Modular Core Roles (5 Roles)"
         slug: "modular-architecture"
         badge: "Core"
-        status: planned
+        status: live
       - title: "Multi-Core vs FreeBSD pf"
         slug: "architecture"
         anchor: "comparison"
-        status: planned
+        status: live
       - title: "Junos Commit-Confirm Rollback"
         slug: "architecture"
         anchor: "commit-confirm"
-        status: planned
+        status: live
       - title: "A/B Dual-Root & ZFSBootMenu Modes"
         slug: "architecture"
         anchor: "ab-dual-root"
-        status: planned
+        status: live
       - title: "Privileged Go Daemon (axonwalld)"
         slug: "architecture"
         anchor: "daemon"
-        status: planned
+        status: live
 
   - title: "High Availability (HA)"
     entries:
