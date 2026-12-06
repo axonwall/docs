@@ -1,10 +1,11 @@
 # Sidebar manifest for the Axonwall docs.
 #
-# This is the planned navigation, not the live one: this PR ships only the
-# placeholder home page. Entries with `status: planned` have no MDX file
-# yet; they are filled in by the content-migration PRs (PR 2 first).
-# Slugs are the axonwall.com/docs path segment, so the canonical URL of a
-# guide is https://axonwall.com/docs/<slug>.
+# Entries with `status: live` have an MDX file under src/content/docs/
+# and a route under src/app/<slug>/. Entries with `status: planned` have
+# no MDX file yet; they are filled in by the content-migration PRs
+# (PR 2 migrated the four monorepo guides; the site TSX guides follow
+# in later batches). Slugs are the axonwall.com/docs path segment, so the
+# canonical URL of a guide is https://axonwall.com/docs/<slug>.
 #
 # Sections mirror the site's DocsSidebar today; the four monorepo-only
 # guides (proxmox-mini-edge, vault-operator-guide, deployment-architectures,
@@ -58,30 +59,23 @@ sections:
     entries:
       - title: Cluster Overview & 6-Plane Sync
         slug: high-availability
-        status: planned
-        note: Merged guide — site TSX page is the base; fold in the
-          monorepo Markdown-only steps and the "Mesh WAN Invites" note.
+        status: live
       - title: 2-Host Setup Walkthrough
         slug: high-availability
         anchor: two-host-setup
         badge: Guide
-        status: planned
+        status: live
 
   - title: Deployment
     entries:
       - title: Deployment Architectures (tier comparison)
         slug: deployment-architectures
-        status: planned
+        status: live
         source: monorepo
-        note: Monorepo docs/DEPLOYMENT_ARCHITECTURES.md becomes the
-          single-page tier comparison; the site's three deployment-guides
-          sub-pages stay the detailed guides.
       - title: Proxmox Mini Edge
         slug: proxmox-mini-edge
-        status: planned
+        status: live
         source: monorepo
-        note: Monorepo docs/PROXMOX_MINI_EDGE.md (741 lines) becomes a
-          first-class guide; no site equivalent exists today.
 
   - title: ZFS NAS & Vault Storage
     entries:
@@ -90,10 +84,8 @@ sections:
         status: planned
       - title: Vault Operator Guide
         slug: vault-operator-guide
-        status: planned
+        status: live
         source: monorepo
-        note: Monorepo docs/vault-operator-guide.md (332 lines) becomes a
-          first-class guide; no site equivalent exists today.
 
   - title: Ring-0 & Host Defense
     entries:
