@@ -14,10 +14,8 @@ export const metadata: Metadata = {
 
 export default function DocsHome() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-12">
-      <div className="mdx-content">
-        <IndexGuide />
-      </div>
-    </main>
+    <div className="mdx-content">
+      <IndexGuide />
+    </div>
   );
 }
