@@ -1,0 +1,120 @@
+# Migration Studio & 9-Vendor Importer
+
+Consolidate legacy firewalls, hypervisors, and NAS appliances onto a single Linux 6.12 LTS Axonwall host (enable via the opt-in `firewall-importer` plugin in `/system/plugins`). Powered by `@axonwall/lib/import`, `axonwallctl import`, and the `mcp_import_competitor_config` MCP tool, Migration Studio parses **9 vendor formats**—`pfSense® XML`, `OPNsense® XML`, `Proxmox VE 8.x`, `TrueNAS SCALE`, `Cisco IOS / ASA / FTD`, `VyOS`, `MikroTik RouterOS (.rsc)`, `iptables-save`, and `firewalld XML`—with mathematical rule-shadowing, subnet-collision audits, and non-destructive multi-appliance merging.
+
+<a id="supported-platforms"></a>
+
+## All 9 Supported Firewall, Hypervisor & NAS Importers
+
+<a id="pfsense-opnsense"></a>
+
+### 1. pfSense® XML (`pfsense`)
+
+Parses `config.xml` backups: aliases, floating & per-interface filter rules, DNAT port forwards + Hairpin NAT reflection, 1:1 BINAT, NPTv6, VLANs, gateways, and DHCP static reservations.
+
+### 2. OPNsense® XML (`opnsense`)
+
+Full compatibility with OPNsense 24.x/25.x MVC + legacy XML schemas, including nested alias groups, rule categories, WireGuard peers, gateway failover groups, and Unbound host overrides.
+
+### 3. Proxmox VE 8.x (`proxmox`)
+
+Parses `/etc/pve/qemu-server/*.conf`, `lxc/*.conf`, `firewall/*.fw`, and `/etc/network/interfaces` (`vmbr*`) into `virt.yaml`, `interfaces.yaml`, and `firewall.yaml`.
+
+### 4. TrueNAS SCALE (`truenas`)
+
+Imports TrueNAS SCALE JSON/middleware exports: OpenZFS pool topologies (including Special NVMe VDEVs), encrypted datasets, snapshot schedules, SMB3 Time Machine/VSS shares, NFSv4 exports, and iSCSI targets into `storage.yaml`.
+
+<a id="cisco-asa"></a>
+
+### 5. Cisco IOS / ASA / FTD (`cisco-asa`)
+
+Parses `running-config`: `object network`, nested `object-group` network/service hierarchies, extended ACLs, and Auto-NAT/Twice-NAT rules.
+
+### 6. VyOS (`vyos`)
+
+Parses hierarchical brace `config.boot` trees and `set firewall ...` commands across VyOS 1.3/1.4/1.5 address/network/port groups, zones, and SNAT/DNAT.
+
+### 7. MikroTik RouterOS (`mikrotik`)
+
+Imports RouterOS v6/v7 `.rsc` scripts (`/ip firewall address-list`, `filter`, `nat`, VLAN interfaces, and DHCP static leases).
+
+### 8. Linux iptables-save (`iptables`)
+
+Translates `*filter` and `*nat` dumps (`INPUT`, `FORWARD`, `PREROUTING`, `POSTROUTING`, `multiport`, `conntrack`) into clean `firewall.yaml` intent.
+
+### 9. RHEL / Fedora firewalld XML (`firewalld`)
+
+Parses `/etc/firewalld/zones/*.xml` and ipset definitions—converting zone services, rich rules, port forwards, and masquerading flags into declarative Axonwall aliases and rules.
+
+<a id="proxmox-truenas"></a>
+
+## Consolidating Proxmox VE 8.x & TrueNAS SCALE
+
+Axonwall eliminates the need to maintain separate OPNsense, Proxmox VE, and TrueNAS SCALE servers. You can import an OPNsense perimeter XML, a Proxmox VE hypervisor bundle, and a TrueNAS SCALE storage export sequentially using `mergeFirewallConfigs()` (`--merge`) so all 5 core roles converge into `/etc/axonwall/*.yaml` without overwriting existing interfaces or rules:
+
+**Proxmox VE 8.x Translation Matrix**
+
+- **QEMU/KVM VMs (`[qemu:100]`):** Maps `cores` , `sockets` , `memory` , `bios: ovmf` , `efidisk0` Secure Boot, `tpmstate0` TPM 2.0, `scsi/virtio/nvme` ZVOL disks, `net*` VLAN tags, and `hostpci*` VFIO devices.
+- **LXC Containers (`[lxc:200]`):** Converts `rootfs` ZFS datasets, `mp*` host bind mounts, `unprivileged: 1` , and `features: nesting=1` .
+- **PVE Bridges & Firewall (`cluster.fw`):** Converts `vmbr*` Linux bridges, `[IPSET]` aliases, and `[RULES]` security groups into `table inet axonwall` .
+
+**TrueNAS SCALE Translation Matrix**
+
+- **ZFS Pools & Special VDEVs:** Translates Stripe, Mirror, RAID-Z1/2/3, and dRAID topologies plus SLOG, L2ARC, Spare, and mirrored NVMe Special Allocation VDEVs.
+- **Datasets & Encryption:** Preserves quotas, `recordsize` , `zstd/lz4` compression, `AES-256-GCM` encryption settings, and periodic snapshot tasks.
+- **SMB3, NFSv4 & iSCSI:** Maps Samba VSS shadow copies & Apple Time Machine flags, NFSv4 CIDR exports, and LIO iSCSI ZVOL extents.
+
+<a id="shadowing-algorithm"></a>
+
+## Rule Shadowing & Dead-Rule Detection
+
+Over years of maintenance, legacy firewalls accumulate redundant, obsolete, and shadowed rules. Axonwall's Policy Analyzer conducts deep mathematical set analysis before importing rules:
+
+### How Rule Shadowing Occurs
+
+Rule **B** is shadowed by Rule **A** when every packet that could match Rule B is already intercepted by Rule A preceding it:
+
+Rule 1 (A): Pass TCP from 10.0.0.0/16 to any port 443
+
+Rule 2 (B): Pass TCP from 10.0.1.0/24 to any port 443 [SHADOWED]
+
+Axonwall flags shadowed rules directly in the Migration UI, allowing administrators to prune dead security policies before committing them into nftables.
+
+<a id="subnet-collisions"></a>
+
+### Subnet Collision Detection
+
+The analyzer verifies that imported network prefixes do not collide with active physical interfaces, preventing routing loops or accidental network severance.
+
+<a id="selective-merge"></a>
+
+## Non-Destructive Multi-Appliance Merge, CLI & MCP Import
+
+Unlike legacy tools that force an "all-or-nothing" overwrite, Axonwall provides an interactive selective merge engine across Web UI, CLI, and MCP:
+
+**Skip Strategy**
+
+Retains existing Axonwall entity and discards the imported duplicate with identical identifier.
+
+**Overwrite Strategy**
+
+Replaces the active Axonwall object with the newly imported configuration definition.
+
+**Rename Strategy**
+
+Preserves both objects by automatically suffixing the imported record with `_imported`.
+
+<CodeBlock title="Consolidating OPNsense + Proxmox VE + TrueNAS SCALE via axonwallctl import" language="bash" code={`# 1. Dry-run auto-detection & shadowing audit on an OPNsense XML backup
+axonwallctl import ./opnsense-backup.xml
+
+# 2. Stage OPNsense perimeter rules + non-destructively merge Proxmox VE VMs/LXC & TrueNAS ZFS shares
+sudo axonwallctl import ./opnsense-backup.xml --type opnsense --stage
+sudo axonwallctl import ./proxmox-cluster-export.conf --type proxmox --merge --stage
+sudo axonwallctl import ./truenas-scale-config.json --type truenas --merge --stage --apply
+
+# 3. Confirm within the 120s Commit-Confirm safety window once reachability is verified
+sudo axonwallctl confirm`} />
+
+<Callout type="tip" title="Web Console & Guardrailed MCP Access">
+Access the Unified Appliance Migration Studio in your running appliance at `System > Appliance Migration Studio (/system/import)`, or invoke `mcp_import_competitor_config` from an authorized MCP copilot for dry-run parsing and Commit-Confirm staging.
+</Callout>

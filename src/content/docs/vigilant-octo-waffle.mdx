@@ -1,0 +1,71 @@
+# Vigilant Octo Waffle (VOW) DevSecOps & GitOps Platform
+
+Transform your Axonwall K3s cluster into a turnkey Zero-Trust GitOps factory. Enabling the `vigilant-octo-waffle` plugin (`sudo axonwallctl plugin enable vigilant-octo-waffle`) reconciles the `vow:` specification inside `/etc/axonwall/k3s.yaml`—provisioning Argo CD or Flux, Gitea, Tekton, Vault, Wazuh, Cilium, Tetragon, Unbound split-horizon DNS records, and zero-touch OpenLDAP RBAC directly onto your appliance.
+
+<a id="vow-stack"></a>
+
+## 1. Vigilant Octo Waffle (`vow:` in `/etc/axonwall/k3s.yaml`)
+
+When `vow.enabled: true` is declared in `/etc/axonwall/k3s.yaml`, `axonwalld` verifies that `core-k3s` is active, syncs wildcard/app records into Unbound (`syncUnboundDns: true`), mints internal TLS certificates (`localTlsMkcert: true`), and reconciles the GitOps CD runner (`argocd`, `flux`, or `both`):
+
+### Argo CD / Flux + Gitea + Tekton
+
+Continuous GitOps reconciliation (`cdRunner: 'argocd' | 'flux' | 'both'`) paired with self-hosted Gitea repositories, Tekton pipelines, Cosign signing, and SBOM attestation.
+
+### Vault, DefectDojo & OpenLDAP RBAC
+
+Zero-touch `ldapAuth` auto-provisions the `svc-vow` bind account and `vow-admin`, `vow-operator`, and `vow-readonly` groups in embedded OpenLDAP.
+
+### Cilium, Tetragon & Wazuh SIEM
+
+eBPF L7 service-mesh microsegmentation (Cilium), runtime process enforcement (Tetragon), and stateful Wazuh XDR/SIEM backed by `axonwall-zfs-local` or `axonwall-replicated-ha` volumes.
+
+<CodeBlock title="/etc/axonwall/k3s.yaml — VowConfigSchema (vow:)" language="yaml" code={`vow:
+  enabled: true
+  cdRunner: argocd               # 'argocd' | 'flux' | 'both'
+  domain: vow.axonwall.local
+  gitRepoUrl: https://github.com/DeployCoop/vigilant-octo-waffle.git
+  localTlsMkcert: true
+  syncUnboundDns: true
+  activePreset: enterprise-secops
+  enabledApps:
+    - gitea
+    - tekton
+    - vault
+    - defectdojo
+    - wazuh
+    - cilium
+    - tetragon
+  appOverrides:
+    wazuh:
+      storageClass: axonwall-replicated-ha
+    gitea:
+      storageClass: axonwall-zfs-local
+  ldapAuth:
+    enabled: true
+    bindAccountCn: svc-vow
+    adminGroup: vow-admin
+    operatorGroup: vow-operator
+    readonlyGroup: vow-readonly`} />
+
+<Callout type="tip" title="Manage via Web Console or Neovim Super Configurator">
+Edit VOW presets, storage classes, and OpenLDAP group bindings in the Web Console or via `axonwall-config k3s` (editing `/etc/axonwall/k3s.yaml`).
+</Callout>
+
+<a id="vigilante-soc"></a>
+
+## 2. Companion Role: Vigilante Autonomous SOC (`core-vigilante`)
+
+Paired with K3s and VOW, Axonwall's `core-vigilante` Core Role (`/etc/axonwall/vigilante.yaml`) provides autonomous SOC & SOAR operations across BattleStation triage, Attack Graph correlation, Cyber Deception honeynets, Forensics evidence chains, and Purple Team MITRE ATT&CK validation:
+
+**BattleStation & Attack Graph**
+
+Real-time lateral-movement blast-radius visualization correlating Suricata alerts, CrowdSec decisions, eBPF process trees, and K3s pod identity edges.
+
+**Deception, Forensics, SOAR & Purple Team**
+
+Deploy high-interaction decoy services, capture volatile memory/pcap evidence chains, and execute automated SOAR containment playbooks.
+
+<Callout type="info" title="Full Vigilante Cyber Operations Documentation">
+Explore the complete architecture, `/etc/axonwall/vigilante.yaml` schema, and SOAR runbooks in [/docs/vigilante-cyber-ops](/docs/vigilante-cyber-ops).
+</Callout>
