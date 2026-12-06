@@ -235,33 +235,33 @@ sections:
     entries:
       - title: "ZFS Storage & Vault Overview"
         slug: "zfs-nas-storage"
-        status: planned
+        status: live
       - title: "ZFS Pools, Special VDEV & TRIM"
         slug: "zfs-nas-storage"
         anchor: "pools"
-        status: planned
+        status: live
       - title: "Datasets, AES-256 & Zvols"
         slug: "zfs-nas-storage"
         anchor: "datasets"
         badge: "AES"
-        status: planned
+        status: live
       - title: "SMB3, Time Machine & WSDD2"
         slug: "zfs-nas-storage"
         anchor: "smb"
-        status: planned
+        status: live
       - title: "NFSv4 Exports & iSCSI Targets"
         slug: "zfs-nas-storage"
         anchor: "nfs-iscsi"
-        status: planned
+        status: live
       - title: "Snapshots, Rollback & Cloud Sync"
         slug: "zfs-nas-storage"
         anchor: "snapshots"
-        status: planned
+        status: live
       - title: "ARC/L2ARC/ZIL Kstats & MCP"
         slug: "zfs-nas-storage"
         anchor: "arc-zil-telemetry"
         badge: "Kstat"
-        status: planned
+        status: live
       - title: "Vault Operator Guide"
         slug: "vault-operator-guide"
         status: live
@@ -271,17 +271,17 @@ sections:
     entries:
       - title: "K3s & OpenEBS Overview"
         slug: "k3s-kubernetes"
-        status: planned
+        status: live
       - title: "Browser K9s & Node Taints"
         slug: "k3s-kubernetes"
         anchor: "browser-k9s"
         badge: "K9s"
-        status: planned
+        status: live
       - title: "Cilium eBPF CNI & Etcd Snapshots"
         slug: "k3s-kubernetes"
         anchor: "cilium-etcd"
         badge: "eBPF"
-        status: planned
+        status: live
       - title: "Vigilant Octo Waffle GitOps PaaS"
         slug: "vigilant-octo-waffle"
         badge: "GitOps"
@@ -289,67 +289,67 @@ sections:
       - title: "WireGuard Flannel Mesh"
         slug: "k3s-kubernetes"
         anchor: "wireguard"
-        status: planned
+        status: live
       - title: "Automated 2-Node HA Join"
         slug: "k3s-kubernetes"
         anchor: "ha-join"
         badge: "HA"
-        status: planned
+        status: live
       - title: "Kubeconfig Sync (axonwall-kubeconfig)"
         slug: "k3s-kubernetes"
         anchor: "kubeconfig"
         badge: "CLI"
-        status: planned
+        status: live
       - title: "UserNS & BPF_TOKEN Pods (6.9+)"
         slug: "k3s-kubernetes"
         anchor: "userns-bpf-tokens"
         badge: "BPF"
-        status: planned
+        status: live
       - title: "OpenEBS ZFS-LocalPV CSI"
         slug: "k3s-kubernetes"
         anchor: "zfs-localpv"
-        status: planned
+        status: live
       - title: "OpenEBS Mayastor NVMe-oF HA"
         slug: "k3s-kubernetes"
         anchor: "mayastor"
-        status: planned
+        status: live
 
   - title: "KVM & LXC Hypervisor"
     entries:
       - title: "Hypervisor Overview (core-virt)"
         slug: "kvm-lxc-hypervisor"
         badge: "KVM"
-        status: planned
+        status: live
       - title: "KVM/QEMU VMs, TPM2 & noVNC"
         slug: "kvm-lxc-hypervisor"
         anchor: "kvm-vms"
-        status: planned
+        status: live
       - title: "VirtioFS, Clones, Migrate & XML"
         slug: "kvm-lxc-hypervisor"
         anchor: "clones-migration-xml"
         badge: "Libvirt"
-        status: planned
+        status: live
       - title: "LXC System Containers"
         slug: "kvm-lxc-hypervisor"
         anchor: "lxc-containers"
-        status: planned
+        status: live
       - title: "Unprivileged LXC BPF_TOKEN"
         slug: "kvm-lxc-hypervisor"
         anchor: "lxc-bpf-token"
         badge: "6.9+"
-        status: planned
+        status: live
       - title: "PCIe VFIO, SR-IOV & VXLAN SDN"
         slug: "kvm-lxc-hypervisor"
         anchor: "vfio-sriov"
-        status: planned
+        status: live
       - title: "Hosted Virtual Edge NGFW UKI"
         slug: "kvm-lxc-hypervisor"
         anchor: "hosted-edge"
-        status: planned
+        status: live
       - title: "Cloud-Init Export & ZFS Backups"
         slug: "kvm-lxc-hypervisor"
         anchor: "cloud-init-backups"
-        status: planned
+        status: live
 
   - title: "Vigilante Autonomous SOC"
     entries:
@@ -472,77 +472,77 @@ sections:
       - title: "Observability & Tracing"
         slug: "observability"
         badge: "eBPF"
-        status: planned
+        status: live
       - title: "Central Analytics Offload"
         slug: "observability"
         anchor: "central-analytics"
         badge: "New"
-        status: planned
+        status: live
       - title: "NetFlow / IPFIX / sFlow Studio"
         slug: "observability"
         anchor: "netflow-collector"
-        status: planned
+        status: live
       - title: "Metrics, Logs & Traces"
         slug: "observability"
         anchor: "metrics-logs-traces"
-        status: planned
+        status: live
       - title: "Container Network & FS I/O"
         slug: "observability"
         anchor: "container-tracking"
-        status: planned
+        status: live
       - title: "K3s Cluster Troubleshooting"
         slug: "observability"
         anchor: "kubernetes-troubleshooting"
-        status: planned
+        status: live
       - title: "Coroot eBPF APM & RCA"
         slug: "observability"
         anchor: "coroot-apm"
         badge: "APM"
-        status: planned
+        status: live
       - title: "Live eBPF Visuals & Inventory"
         slug: "observability"
         anchor: "ebpf-visualizations"
         badge: "New"
-        status: planned
+        status: live
       - title: "Linux 6.9+ BPF_TOKEN & Dual XDP"
         slug: "observability"
         anchor: "bpf-token-delegation"
         badge: "6.9+"
-        status: planned
+        status: live
       - title: "eBPF & NFLOG Kernel Tap"
         slug: "observability"
         anchor: "kernel-tap"
-        status: planned
+        status: live
       - title: "Real-Time Protocol Dissectors"
         slug: "observability"
         anchor: "dissectors"
-        status: planned
+        status: live
       - title: "SSE Packet Stream Endpoint"
         slug: "observability"
         anchor: "sse-streaming"
-        status: planned
+        status: live
       - title: "VictoriaMetrics & ClickHouse Flows"
         slug: "observability"
         anchor: "victoriametrics"
-        status: planned
+        status: live
 
   - title: "Appliance & Telemetry"
     entries:
       - title: "Hardware Monitoring Overview"
         slug: "hardware-telemetry"
-        status: planned
+        status: live
       - title: "HWMON Sensors (Temp/Fan/Volt)"
         slug: "hardware-telemetry"
         anchor: "hwmon"
-        status: planned
+        status: live
       - title: "SFP+/QSFP Optical DOM (ethtool)"
         slug: "hardware-telemetry"
         anchor: "optical-dom"
-        status: planned
+        status: live
       - title: "Diagnostic Shell & Serial Console"
         slug: "hardware-telemetry"
         anchor: "web-terminal"
-        status: planned
+        status: live
 
   - title: "GitOps & /etc Audit"
     entries:
@@ -571,24 +571,24 @@ sections:
     entries:
       - title: "REST, SSE & IPC Reference"
         slug: "api-reference"
-        status: planned
+        status: live
       - title: "Live Packet Stream (/events/packets)"
         slug: "api-reference"
         anchor: "packets"
-        status: planned
+        status: live
       - title: "Fleet ZTP & MCP Endpoints"
         slug: "api-reference"
         anchor: "fleet-mcp"
-        status: planned
+        status: live
       - title: "Privileged Agent Socket IPC"
         slug: "api-reference"
         anchor: "agent-socket"
-        status: planned
+        status: live
       - title: "Terraform / OpenTofu Provider"
         slug: "api-reference"
         anchor: "terraform"
         badge: "IaC"
-        status: planned
+        status: live
 
   - title: "Theming & Ecosystem"
     entries:
