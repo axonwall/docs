@@ -30,7 +30,7 @@ sections:
       - title: "Installation Guide (ISO, UKI, Cloud)"
         slug: ""
         anchor: "installation"
-        status: planned
+        status: live
       - title: "Multi-Disk RAID & ZFSBootMenu"
         slug: "installer-raid-zfs"
         badge: "ZBM"
@@ -53,11 +53,11 @@ sections:
       - title: "Quickstart & First Boot"
         slug: ""
         anchor: "quickstart"
-        status: planned
+        status: live
       - title: "Hardware Compatibility List"
         slug: ""
         anchor: "hardware"
-        status: planned
+        status: live
 
   - title: "Deployment Topologies"
     entries:
@@ -285,7 +285,7 @@ sections:
       - title: "Vigilant Octo Waffle GitOps PaaS"
         slug: "vigilant-octo-waffle"
         badge: "GitOps"
-        status: planned
+        status: live
       - title: "WireGuard Flannel Mesh"
         slug: "k3s-kubernetes"
         anchor: "wireguard"
@@ -356,58 +356,58 @@ sections:
       - title: "Vigilante Cyber Ops (core-vigilante)"
         slug: "vigilante-cyber-ops"
         badge: "SOC"
-        status: planned
+        status: live
       - title: "BattleStation & 12 K3s Modules"
         slug: "vigilante-cyber-ops"
         anchor: "battlestation"
-        status: planned
+        status: live
       - title: "Kernel SOAR & Ransomware Freeze"
         slug: "vigilante-cyber-ops"
         anchor: "soar-containment"
-        status: planned
+        status: live
       - title: "Deception Mesh & Honeytokens"
         slug: "vigilante-cyber-ops"
         anchor: "deception-mesh"
-        status: planned
+        status: live
       - title: "Merkle ZFS Evidence Vault & Lake"
         slug: "vigilante-cyber-ops"
         anchor: "evidence-vault"
-        status: planned
+        status: live
       - title: "Threat Federation & 106-Tool MCP"
         slug: "vigilante-cyber-ops"
         anchor: "federation-mcp"
-        status: planned
+        status: live
 
   - title: "Sovereign AI, MCP & CLI"
     entries:
       - title: "MCP Security AI Control & Leases"
         slug: "mcp-ai-control"
         badge: "MCP"
-        status: planned
+        status: live
       - title: "Kill Switch, Scopes & Blast Radius"
         slug: "mcp-ai-control"
         anchor: "blast-radius"
-        status: planned
+        status: live
       - title: "Tactical Leases & Hash Audit Chain"
         slug: "mcp-ai-control"
         anchor: "tactical-leases"
-        status: planned
+        status: live
       - title: "Eluvix Sovereign AI Router & DLP"
         slug: "eluvix-ai-router"
         badge: "DLP"
-        status: planned
+        status: live
       - title: "Neovim Super Configurator & TUI"
         slug: "cli-super-configurator"
         badge: "TUI"
-        status: planned
+        status: live
       - title: "NastyMap Topology Simulator"
         slug: "cli-super-configurator"
         anchor: "nastymap-tui"
-        status: planned
+        status: live
       - title: "ZSH Power-User Workstation"
         slug: "cli-super-configurator"
         anchor: "zsh-workstation"
-        status: planned
+        status: live
 
   - title: "Threat Defense & DNS"
     entries:
@@ -440,32 +440,32 @@ sections:
       - title: "9-Vendor Appliance Importer"
         slug: "migration"
         badge: "9x"
-        status: planned
+        status: live
       - title: "Proxmox VE & TrueNAS SCALE"
         slug: "migration"
         anchor: "proxmox-truenas"
         badge: "New"
-        status: planned
+        status: live
       - title: "pfSense & OPNsense XML"
         slug: "migration"
         anchor: "pfsense-opnsense"
-        status: planned
+        status: live
       - title: "Cisco, VyOS, MikroTik & Linux"
         slug: "migration"
         anchor: "cisco-asa"
-        status: planned
+        status: live
       - title: "Rule Shadowing & Dead Rules"
         slug: "migration"
         anchor: "shadowing-algorithm"
-        status: planned
+        status: live
       - title: "Subnet Collision Detection"
         slug: "migration"
         anchor: "subnet-collisions"
-        status: planned
+        status: live
       - title: "Cherry-Pick Selective Merge"
         slug: "migration"
         anchor: "selective-merge"
-        status: planned
+        status: live
 
   - title: "Live Observability"
     entries:
@@ -594,21 +594,21 @@ sections:
     entries:
       - title: "Theme Architecture & Engine"
         slug: "themes"
-        status: planned
+        status: live
       - title: "Creating Custom Themes"
         slug: "themes"
         anchor: "creating-themes"
-        status: planned
+        status: live
       - title: "Building a Theme Repository"
         slug: "themes"
         anchor: "theme-repositories"
-        status: planned
+        status: live
       - title: "Importing via Repo URL / File"
         slug: "themes"
         anchor: "importing"
-        status: planned
+        status: live
       - title: "Winnegans Compatibility"
         slug: "themes"
         anchor: "winnegans-compatibility"
-        status: planned
+        status: live
 
