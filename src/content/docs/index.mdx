@@ -6,24 +6,23 @@ from `axonwall.com` (today: hand-written TSX pages) and the `axonwall`
 monorepo (today: four Markdown files under `docs/`).
 
 <Callout type="info" title="Migration in progress">
-  Content migration is a later PR (PR 2). This page exists only so the
-  skeleton build has something to render and the MDX pipeline — including
-  the `Callout` and `CodeBlock` components — can be verified end to end.
+  The four monorepo guides are live here now (PR 2): High Availability,
+  Proxmox Mini Edge, Vault Operator Guide, and Deployment Architectures.
+  The site's TSX guides migrate in later batches.
 </Callout>
 
-## What lives here (planned)
+## What lives here
 
 The sidebar order is defined in `nav.yaml` at the repo root. It mirrors the
 sections of `axonwall.com/docs` today, plus the four monorepo guides that
-have no site home yet:
+previously had no site home:
 
-- **Getting Started** — overview, installation, first boot
-- **Architecture & Engine** — nftables, edge UKI, kernels, core roles
-- **High Availability (HA)** — the 2-host setup, currently duplicated
-  between the site and the monorepo
-- **Proxmox Mini Edge** — monorepo-only today, becomes a first-class guide
-- **Vault Operator Guide** — monorepo-only today, becomes a first-class guide
-- **Deployment Architectures** — tier comparison, monorepo-only today
+- **High Availability (HA)** — the 2-host setup, merged from the site page
+  and the monorepo guide into one canonical guide
+- **Proxmox Mini Edge** — the disaggregated two-VM Proxmox deployment
+- **Vault Operator Guide** — the Vault Edition immutable backup appliance
+- **Deployment Architectures** — tier comparison across home-lab, midrange,
+  and production data center
 
 ## How to add a guide (later PRs)
 
