@@ -1,0 +1,141 @@
+# Lean Router/NGFW Core & 47 Modular Plugins
+
+Axonwall boots with a **Lean Router/NGFW Core** on the standard `axonwall` edition: `core-firewall` (nftables + Flowtable, WireGuard, Kea DHCP, Unbound DNS) is active out of the box, while the remaining **4 Core Roles** and all **42 Extension Plugins** (47 manifests total) stay disabled until opted in individually, via **4 Curated Starter Packs**, or across zero-role `minimal` hosts.
+
+## Feature & Architecture Comparison: Axonwall Converged Appliance
+
+Traditional homelab and enterprise infrastructure forced organizations to deploy separate physical appliances or complex nested hypervisors for firewalls, storage, and container runtimes. Axonwall unifies them with native Linux kernel performance, atomic commit-confirm rollback, and zero-drop HA replication.
+
+| Capability / Subsystem | Axonwall Converged OS | Dedicated Storage Appliances | Legacy Firewalls |
+| --- | --- | --- | --- |
+| Core Firewall Engine | Modular plugin (`core-firewall`), Linux multi-core nftables + Flowtable HW offload | Basic iptables/docker bridges; no NGFW or stateful routing | Monolithic FreeBSD pf (single-lock bottleneck on 10G+) |
+| Host-Mode Operation | Yes: Disable firewall to run pure ZFS NAS / K3s host | Default storage host mode only | No (firewall is mandatory and cannot be disabled) |
+| Storage Subsystem | Native OpenZFS (Stripe, Mirror, RAID-Z1/Z2/Z3, dRAID) + VSS Shadow Copies | Native OpenZFS (ZFS pool manager) | Root ZFS boot only; no NAS file sharing or RAID management |
+| Kubernetes Engine | K3s + OpenEBS distributed CSI (ZFS-LocalPV & Mayastor NVMe-oF) | Deprecated k3s in legacy storage OS (migrated to standard Docker Engine) | None |
+| 2-Node True HA | Full state sync: VRRP, conntrackd, SQLite DBs, ZFS snapshots & K3s token auto-join | Dual-controller SAS hardware only; no 2-node commodity HA | CARP + XMLRPC config sync; no file or container replication |
+| Hypervisor & Cyber SOC | Native KVM/QEMU + LXC + VFIO (`core-virt`) & Autonomous SOC (`core-vigilante`) | Basic VM plugin without NGFW micro-segmentation or SOC | None |
+| Firmware Upgrades | A/B Dual-Root partitions or ZFSBootMenu Boot Environments with watchdog | GRUB boot environment snapshots | In-place package upgrade (high brick risk on power loss) |
+
+<a id="core-roles"></a>
+
+## The 5 Core Appliance Roles (CoreCapabilitiesSchema)
+
+Axonwall encapsulates its foundational subsystem roles into five schema-governed capabilities under `capabilities:` in `/etc/axonwall/system.yaml`:
+
+**core-firewall**DEFAULT ON
+
+Schema key: `firewallEnabled: true`. Multi-core line-rate `nftables` packet filtering, Dual-Stack IPv4/IPv6 + QinQ VLAN eBPF XDP fast-drop, stateful NAT, Suricata 7+ IPS, CrowdSec, GeoIP sets, Unbound DNS RPZ, and FRR BGP/OSPF multi-WAN routing.
+
+When toggled off: Compiles an atomic Host-Mode ruleset permitting management, SMB/NFS/iSCSI, KVM bridges, and K3s node traffic without router forwarding.
+
+**core-nas**OPT-IN
+
+Schema key: `nasEnabled: true`. Enterprise OpenZFS pool & dataset orchestration (`/etc/axonwall/storage.yaml`): SLOG/L2ARC/hot-spare tiering, SPL kstat ARC/L2ARC/ZIL telemetry, POSIX ACLs, Samba SMB3 with VSS Shadow Copies, NFSv4, iSCSI targets, and SeaweedFS S3 Object-Lock Vault.
+
+HA Failover: Incremental ZFS send/recv streams with automatic VRRP MASTER promotion.
+
+**core-k3s**OPT-IN
+
+Schema key: `k3sEnabled: true`. Lightweight Kubernetes (`/etc/axonwall/k3s.yaml`) with bundled `k3s` & `k9s` binaries, WireGuard flannel or Cilium eBPF mesh, embedded-etcd HA auto-join over mTLS, Linux 6.9+ `UserNamespacesSupport` + `BPF_TOKEN` profiles, and OpenEBS ZFS-LocalPV & Mayastor NVMe-oF storage classes.
+
+Kubeconfig & UI: Synced via `axonwall-kubeconfig --vip` • Browser Explorer at `/k3s/explorer`
+
+**core-virt**OPT-IN
+
+Schema key: `virtEnabled: true`. Native Type-1 Linux hypervisor (`/etc/axonwall/virt.yaml`) managing QEMU/KVM virtual machines backed by ZFS zvols, unprivileged LXC containers with Linux 6.9+ `BPF_TOKEN` delegation, IOMMU PCIe/GPU VFIO passthrough, HTML5 noVNC consoles, and Hosted Virtual Edge UKI micro-VMs.
+
+Docs: [/docs/kvm-lxc-hypervisor](/docs/kvm-lxc-hypervisor)
+
+**core-vigilante**REQUIRES core-k3s
+
+Schema key: `vigilanteEnabled: true` (requires `k3sEnabled: true`). Deploys the Vigilante Autonomous Cyber Operations suite (`/etc/axonwall/vigilante.yaml`): BattleStation triage, Attack Graph engine, Cyber Deception honeypots, Purple Team emulation, and SOAR playbooks.
+
+Docs: [/docs/vigilante-cyber-ops](/docs/vigilante-cyber-ops)
+
+<a id="extension-plugins"></a>
+
+## 42 Opt-In Extension Plugins, Starter Packs & Air-Gapped Cache
+
+Beyond the 5 Core Roles, Axonwall includes **42 first-party opt-in extension plugins** governed declaratively in `/etc/axonwall/system.yaml`, interactively in `/system/plugins` (with category filters & dependency impact previews), or via `axonwallctl plugin`. Every non-core subsystem—including Suricata IDS, CrowdSec, FRRouting, OpenVPN, strongSwan IPsec, OpenLDAP/SSSD (`directory-ldap`), Enterprise SSO, High Availability, `ai-copilot`, offline `docs-portal`, Web Terminal, and Zsh/Neovim Workstation (`cli-workstation`)—remains dormant until enabled so fresh installs boot fast with minimal attack surface. Existing v0.15.x upgrades preserve enabled plugins and `/etc/axonwall/` markers automatically via `runUpgradePreservation`.
+
+**4 Curated Starter Packs (One-Click / Seeded Profiles)**
+
+- `enterprise-ngfw` — Suricata IDS/IPS ( `suricata-ids` ), CrowdSec ( `crowdsec-bouncer` ), FRRouting ( `frr-routing` ), High Availability ( `high-availability` ), OpenLDAP/SSSD ( `directory-ldap` ) & Etckeeper ( `etckeeper-audit` )
+- `remote-access-vpn` — OpenVPN ( `openvpn` ), strongSwan IPsec ( `ipsec-strongswan` ), Headscale Mesh ( `headscale` ) & Rosenpass PQ-PSK ( `rosenpass` )
+- `operator-diagnostics` — Zsh/Neovim/Tmux Workstation ( `cli-workstation` ), Packet Diagnostics ( `packet-diagnostics` ), Web Terminal ( `web-terminal` ) & Etckeeper Audit ( `etckeeper-audit` )
+- `ai-observability` — Opt-in `ai-copilot` , MCP AI Control ( `mcp-ai-control` ), Coroot eBPF APM ( `coroot-ebpf-apm` ), NetFlow Collector ( `netflow-collector` ) & Topology Studio ( `topology-studio` )
+
+**On-Demand Provisioning & Air-Gapped Plugin Cache**
+
+Plugins bundle SHA-256-verified archives and isolated per-plugin `bin/` trees (including RSA-4096 detached SHA-256 signature verified offline `docs-portal` bundles with transparent `https://axonwall.com/docs` fallback when uninstalled). For air-gapped networks, build offline bundles with `scripts/build-plugins-bundle.sh`, unpack into `/var/lib/axonwall/plugin-cache/<os>/`, and verify with `axonwallctl plugin cache-status`—`axonwalld` verifies `manifest.json` SHA-256 checksums fail-closed before local `apt-get` / `apk --no-network` install.
+
+| Plugin ID | Default State | Domain YAML | Subsystem Description |
+| --- | --- | --- | --- |
+| cli-workstation | Opt-In (`operator-diagnostics`) | system.yaml | Bundled `vim` & `neovim` Super Configurator (`axonwall-config`), Oh My Zsh + Starship shell, Tmux, `kubectl` & `helm` v3 (core falls back safely to `/bin/bash` until installed) |
+| host-malware-rootkit | Opt-In | security.yaml | Ghost-in-the-Ring 8-scanner host defense + 5-hook CO-RE BPF-LSM Ring-0 & `BPF_TOKEN` mediator (`hostDefense:`) |
+| coroot-ebpf-apm | Opt-In (`ai-observability`) | system.yaml | Zero-instrumentation Ring-0 eBPF service map, TLS uprobes, 99 Hz FlameGraphs, automated RCA, and OpenZFS ARC/ZIL correlation (`observability.ebpfApm`) |
+| suricata-ids / crowdsec-bouncer | Opt-In (`enterprise-ngfw`) | security.yaml | Inline NFQUEUE Suricata IDS/IPS signature engine and CrowdSec collaborative nftables set bouncer |
+| frr-routing / openvpn / ipsec-strongswan | Opt-In (`enterprise-ngfw` / `remote-access-vpn`) | routing.yaml / vpn.yaml | FRRouting BGP/OSPF/BFD daemon, OpenVPN SSL/TLS server, and strongSwan IKEv2 IPsec tunnels (WireGuard core ships enabled with `core-firewall`) |
+| directory-ldap / enterprise-sso / identity-aware-proxy | Opt-In (`directory-ldap` in `enterprise-ngfw`) | security.yaml | Embedded OpenLDAP `slapd` + SSSD identity store (deriving Base DN & HA server ID at runtime), OIDC/Entra/Okta SSO, and Zero-Trust reverse proxy |
+| ai-copilot / mcp-ai-control / docs-portal | Opt-In (`ai-observability`; `docs-portal` on-demand) | system.yaml | Standalone `/ai` Eluvix Copilot workspace, disabled-by-default MCP server, and RSA-4096 detached SHA-256 signature verified offline `/docs` portal (~1.2 MB tarball) |
+| high-availability / fleet-controller / web-terminal | Opt-In (`enterprise-ngfw` / `operator-diagnostics`) | system.yaml | Keepalived + conntrackd VRRP clustering, multi-node fleet controller, browser TTY, packet diagnostics, config importer, and Etckeeper GitOps audit |
+| ebpf-threat-harvester | Opt-In | security.yaml | Axonwall Blackbox Ring-0 TCX/tracepoint/uprobe flight recorder & Dual-Track SFT/RLVR JSONL + Apache Parquet Threat-LLM dataset harvester (`threatHarvester:`) |
+| rosenpass | Opt-In | vpn.yaml | Post-Quantum Dual-KEM VPN (Classic McEliece 460896 + ML-KEM-512 / Kyber-512) 120s WireGuard PSK rotation |
+| eluvix | Opt-In | system.yaml | Sovereign AI Router (:3588 / Switchyard :8080), PrivacyGuard DLP, PromptGuard, and 8 agent harnesses (`eluvix:`) |
+| vigilant-octo-waffle | Opt-In | k3s.yaml | Turnkey K3s DevSecOps & GitOps platform (Argo CD / Flux, Gitea, Vault, Wazuh, Tetragon) under `vow:` |
+| headscale | Opt-In | vpn.yaml | Self-hosted sovereign Tailscale coordination plane with embedded DERP relay and OpenLDAP OIDC integration |
+| tailscale | Opt-In | vpn.yaml | Mesh VPN client/subnet-router agent joining either sovereign Headscale or Tailscale SaaS tailnets |
+| haproxy | Opt-In | services.yaml | High-performance L4/L7 reverse proxy, TLS/SNI termination, ACME automation, and health-checked backend pools |
+| freeradius | Opt-In | services.yaml | 802.1X WPA2/WPA3-Enterprise EAP-TLS / PEAP authentication backed by embedded OpenLDAP |
+| netbox | Opt-In | services.yaml | NetBox v4 DCIM & IPAM Source of Truth deployed in K3s (`core-k3s`) with OpenLDAP SSO (`svc-netbox`) and idempotent Axonwall inventory sync |
+| librenms | Opt-In | services.yaml | LibreNMS SNMPv2c/v3, LLDP/CDP/FDB discovery, optical DOM & alert webhook hub (`core-k3s` or external) with OpenLDAP SSO (`svc-librenms`) and NetBox Triad sync |
+| topology-studio | Opt-In | topology.yaml | Interactive `@xyflow/react` multi-host/WAN/K3s/cable fabric studio with strict Green/Yellow/Red health probes, WAN-excluded `lldpd`, phased transactional apply & NetBox/LibreNMS Triad sync |
+| netflow-collector | Opt-In | netflow.yaml | Multi-protocol NetFlow v5/v9, IPFIX (UDP/TCP/TLS 1.3 mTLS) & sFlow v5 collector (`SO_REUSEPORT`), dual-stack eBPF self-export + `NETLINK_SOCK_DIAG` TCP RTT/retransmits, UDP fan-out replicator, pure-Go `.mmdb`/FRR BGP/K3s/conntrack NAT enrichment, 1m/5m/1h Zstd + ClickHouse SQL pushdown, 95th-pct reports, 7d×24h EWMA baselines, Fleet Federation, Prometheus `/metrics` & FQL Studio |
+| snmp | Opt-In | system.yaml | SNMPv2c / SNMPv3 USM encrypted polling & trap daemon (`snmpd`) exposing IF-MIB and HOST-RESOURCES-MIB |
+| nut-ups | Opt-In | system.yaml | Network UPS Tools (`ups:`) USB/SNMP battery telemetry and graceful ZFS/KVM low-battery shutdown |
+| ntopng | Opt-In | system.yaml | Deep packet L7 application DPI traffic classification and historical flow analytics |
+| cli-diagnostics-nastymap | Opt-In | system.yaml | Interactive `axonwall-tui --nastymap` ASCII packet-path & rule-trace topology simulator plus hardware diagnostics |
+| cli-emacs | Opt-In | system.yaml | Bundled GNU Emacs runtime (`emacs`) staged into isolated per-plugin `bin/` with interactive shell `PATH` snippet |
+| cli-emacs-doom | Opt-In | system.yaml | Doom Emacs workstation starter sharing the bundled `cli-emacs` runtime |
+| cli-emacs-spacemacs | Opt-In | system.yaml | Spacemacs configuration starter sharing the bundled `cli-emacs` runtime |
+
+<a id="declarative-config"></a>
+
+## Managing Roles & Plugins via YAML and CLI
+
+Configure Core Roles and extension plugins declaratively in `/etc/axonwall/system.yaml` (with domain-specific settings in `storage.yaml`, `k3s.yaml`, `virt.yaml`, `vigilante.yaml`, `topology.yaml`, and `netflow.yaml`), or manage plugins directly from the CLI:
+
+<CodeBlock title="/etc/axonwall/system.yaml" language="yaml" code={`version: 1
+capabilities:
+  firewallEnabled: true
+  nasEnabled: true
+  k3sEnabled: true
+  virtEnabled: true
+  vigilanteEnabled: true
+
+plugins:
+  - id: cli-workstation
+    enabled: true
+  - id: host-malware-rootkit
+    enabled: true
+  - id: coroot-ebpf-apm
+    enabled: true
+  - id: rosenpass
+    enabled: true
+  - id: eluvix
+    enabled: true
+  - id: vigilant-octo-waffle
+    enabled: true`} />
+
+<CodeBlock title="CLI Plugin Lifecycle, Starter Packs & Air-Gapped Cache (axonwallctl plugin)" language="bash" code={`# List all 5 Core Roles & 42 extension plugins (47 total) with live systemd & binary state
+axonwallctl plugin list
+
+# List or apply Curated Starter Packs cleanly
+axonwallctl plugin pack list
+sudo axonwallctl plugin pack install enterprise-ngfw
+
+# Enable, install, remove, or inspect offline plugin cache integrity
+sudo axonwallctl plugin install docs-portal
+sudo axonwallctl plugin enable ai-copilot
+sudo axonwallctl plugin remove ntopng
+axonwallctl plugin cache-status`} />
