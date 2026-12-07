@@ -159,6 +159,19 @@ curl -X POST https://hub.local:2966/api/v1/fleet/kexec \\
   -H "Content-Type: application/json" \\
   -d '{"satelliteId":"edge-vm-01","imageUrl":"https://hub.local/uki/axonwall-edge-sku-vm-virtio.efi","sha256":"<sha256>"}'`} />
 
+<a id="bare-metal-prep"></a>
+
+## 6. Preparing a Bare-Metal UKI Edge Host
+
+Standalone bare-metal Edge UKI firewalls have no installer ISO, shell, or writable root partition—UEFI firmware boots the single monolithic `.efi` executable directly into RAM in under 1.2 seconds.
+
+1. **Configure UEFI BIOS**: Enable **UEFI-Only boot** (disable CSM/Legacy), enable the hardware watchdog (`iTCO_wdt` / IPMI), enable serial console (`115200 8N1`), and either disable Secure Boot or enroll your custom signing key (`uki-sign.pem`) into UEFI `db`.
+2. **Ensure the Internal Hub Is Online First**: Bring up your internal Axonwall Hub (`10.0.0.2:2966`) before booting bare-metal UKIs so `wss://10.0.0.2:2966/ws/satellite`, the Hub CA (`/etc/axonwall/certs/ca.crt`), and the ZTP enrollment token already exist.
+3. **Build or Download Your Hardware-SKU UKI**: Run `./packaging/edge-uki/build-edge-uki.sh --sku sku-x86-enterprise-10g-25g --mode full-uki --hub wss://10.0.0.2:2966/ws/satellite` (or select `sku-x86-intel-n100-i226` / `sku-arm64-router`).
+4. **Boot via Flash (`EFI` + `cidata`), Diskless iPXE, or BMC Virtual Media**:
+   - **Local NVMe / Industrial USB**: Create a 512 MiB FAT32 EFI partition containing `/EFI/BOOT/BOOTX64.EFI` plus a 32 MiB FAT32 partition labeled **`cidata`** with `user-data` (`#cloud-config`) and `meta-data`.
+   - **Diskless iPXE Netboot**: Boot the `.efi` over HTTPS with `axonwall.hub=... axonwall.id=... axonwall.token=... axonwall.wan=... axonwall.lan=...` on the kernel command line.
+
 <Callout type="tip" title="Manage from Fleet Console, Neovim TUI, or Canonical YAML">
-Orchestrate Hosted Virtual Edge NGFWs via `hostedEdge:` in `/etc/axonwall/virt.yaml` (`axonwall-config virt`), and manage remote/dedicated Edge UKI satellites under `fleet.nodes` in `/etc/axonwall/ha.yaml` or the Web Console at `/fleet`. For complete turnkey topology walkthroughs (including Home-Lab `zeus` + `ichabod`, Midrange Vault + K3s, and Production Dual Bare-Metal HA), see [Deployment Topologies & Step-by-Step Guides](/docs/deployment-guides).
+Orchestrate Hosted Virtual Edge NGFWs via `hostedEdge:` in `/etc/axonwall/virt.yaml` (`axonwall-config virt` or **Compute & VMs → Hosted Edge** at `/compute/hosted-edge`), and manage bare-metal Edge UKI satellites under `fleet.nodes` in `/etc/axonwall/ha.yaml` or `/fleet`. For complete step-by-step disk flashing (`sgdisk` / `mkfs.fat` / `#cloud-config`), iPXE examples, and multi-machine join sequences, see [Deployment Topologies & Step-by-Step Guides](/docs/deployment-guides) and [Phase 2 of the Production Data Center HA Guide](/docs/deployment-guides/production-datacenter#bare-metal-uki-prep).
 </Callout>

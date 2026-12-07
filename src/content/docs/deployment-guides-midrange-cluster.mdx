@@ -1,88 +1,129 @@
 import { RELEASE_TAG } from '@/lib/release';
 
-Back to Deployment Topologies
-
-[/docs/deployment-guides](/docs/deployment-guides)
+Back to Deployment Topologies: [/docs/deployment-guides](/docs/deployment-guides)
 
 Tier 2 Guide • Control + vUKI + Vault + K3s Fleet • {RELEASE_TAG}
 
 # Midrange Multi-Host Setup Guide
 
-Designed for serious labs, studios, and growing teams that want fault isolation and ransomware-proof backups without dedicated dual-hardware HA pairs yet:** 1 control host + virtualized UKI (`zeus`)**, **1 dedicated Axonwall Vault Edition host** enforcing Compliance Object Lock WORM, and **many Barebones K3s + Storage hosts**.
+Designed for labs, studios, and growing teams that want fault isolation and ransomware-proof backups without dual-hardware HA pairs yet: **1 control host + virtualized UKI (`zeus`)**, **1 dedicated Axonwall Vault Edition host** enforcing Compliance Object Lock WORM, and **many Barebones K3s + Storage hosts**.
 
 ![Midrange Axonwall architecture showing primary config and virtual UKI server, orange-padlocked Vault host, and 3-node K3s storage fleet](/docs/deployment-guides/midrange-cluster.png)
 
 <MidrangeArchitectureSvg />
 
-## Reference Node Inventory & Edition Mapping
+## Multi-Machine Bring-Up Sequence (Start Here)
 
-| Host | Installer Edition / Image | IP Address | Responsibility |
-| --- | --- | --- | --- |
-| zeus (vUKI VM 100) | Hosted Edge UKI (`sku-vm-virtio`) | 10.0.0.3 / VIP 10.0.0.1 | WAN DHCP/IPv6 PD termination, NAT, L4 edge firewalling, DNAT to `ichabod` |
-| ichabod (Host 1) | Axonwall Full Edition | 10.0.0.2/24 | Web UI, mTLS Hub (`:2966`), OpenLDAP, DNS/DHCP, VPN, K3s Server (tainted) |
-| vault-01 (Host 2) | Axonwall Vault Edition | 10.0.0.20/24 (:8333) | SeaweedFS 4.48 S3 + Object Lock `COMPLIANCE 30d`; zero Web UI/K3s |
-| k3s-store-01..0N | Barebones K3s + Storage Edition | 10.0.0.31 – 10.0.0.3N | OpenZFS storage pools, OpenEBS ZFS-LocalPV / Mayastor NVMe replicas, container workloads |
+When provisioning multiple physical servers, **strictly follow this bring-up order** so every downstream machine has WAN access, authoritative DNS, Chrony NTP (critical for S3 Object Lock expiration), mTLS trust, and K3s join credentials on first boot:
 
-## Step 1: Provision Host 1 (`ichabod` + Virtual UKI `zeus`)
+| Order | Hostname | Edition / Image | IP Address | Why This Host Starts Here |
+| --- | --- | --- | --- | --- |
+| **1 (First)** | `control-01` + `zeus` (VM 100) | Axonwall Full Edition + Hosted Edge vUKI | `10.0.0.2` (Hub) / `10.0.0.3` + VIP `10.0.0.1` | Must come online first to bring up WAN NAT, Unbound DNS, Kea DHCP, Chrony NTP, OpenLDAP, mTLS CA, and the K3s control plane (`node-token`). |
+| **2 (Second)** | `vault-01` | Axonwall Vault Edition ISO | `10.0.0.20/24` (`:8333`) | Connects to `control-01` for NTP clock lock, initializes its WORM S3 pool, and issues write-only `backup-writer` keys before any workloads run. |
+| **3..N (Third+)** | `k3s-store-01..0N` | Barebones K3s + Storage Edition ISO | `10.0.0.31..3N` | Joins the `control-01` K3s control plane over `https://10.0.0.2:6443`, exposes ZFS/Mayastor storage pools, and registers backup jobs with `vault-01`. |
 
-Follow Steps 1–6 of the [Home-Lab All-in-One Guide](/docs/deployment-guides/homelab-all-in-one) to bring up `zeus` (`10.0.0.3` / VIP `10.0.0.1`) in front of `ichabod` (`10.0.0.2`), with one key addition: enable `directory-ldap` and taint Host 1's K3s server so application workloads schedule strictly onto your dedicated compute/storage nodes:
+## Step 1 (Start First): Bring Up Host 1 (`control-01` + Virtual UKI `zeus`)
 
-<CodeBlock title="Host 1 (ichabod): Enable Identity, Initialize Tainted K3s Control Plane, Reserve IP Pool" language="bash" code={`# Enable identity + K3s control roles
-sudo axonwallctl plugin enable core-virt high-availability directory-ldap core-k3s
+Bring up **`control-01`** first before powering on or configuring `vault-01` or any K3s storage node:
 
-# Pin DHCP static reservations & DNS overrides in /etc/axonwall/services.yaml for:
-# - zeus.thalhalla.net       -> 10.0.0.3
-# - vault-01.thalhalla.net   -> 10.0.0.20
-# - k3s-store-01..03         -> 10.0.0.31..33
+1. Complete Steps 1–6 of the [Home-Lab All-in-One Guide](/docs/deployment-guides/homelab-all-in-one) so `zeus` (`10.0.0.3` / VIP `10.0.0.1`) is forwarding WAN/LAN traffic and `control-01` holds `10.0.0.2/24`.
+2. Enable `directory-ldap` and `core-k3s`, reserve static DHCP leases and DNS host overrides for `vault-01` and `k3s-store-01..0N`, and enable Chrony NTP serving on `10.0.0.2`.
+3. **Taint `control-01`'s K3s server** so application pods schedule onto `k3s-store-01..0N` rather than competing with your control plane, then capture the cluster join token:
 
-# Initialize K3s control plane tainted for infrastructure/control workloads only
-sudo k3s kubectl taint nodes ichabod CriticalAddonsOnly=true:NoSchedule --overwrite
+<CodeBlock title="Machine #1 (control-01): Enable Identity, Reserve Subnets, Taint K3s Control Plane & Export Join Token" language="bash" code={`# 1. Enable identity + K3s control roles (and optional libvirt runtime for VM 100)
+sudo axonwallctl plugin enable core-virt high-availability directory-ldap core-k3s etckeeper-audit
 
-# Retrieve the cluster join token for Hosts 3..N
-sudo cat /var/lib/rancher/k3s/server/node-token`} />
+# 2. Add static DHCP reservations & DNS overrides in /etc/axonwall/services.yaml for:
+#    - zeus.axonwall.local          -> 10.0.0.3
+#    - control-01.axonwall.local    -> 10.0.0.2
+#    - vault-01.axonwall.local      -> 10.0.0.20
+#    - k3s-store-01..03.axonwall.local -> 10.0.0.31..33
+sudo axonwallctl validate && sudo axonwallctl apply --auto-confirm
 
-## Step 2: Deploy Dedicated Immutable Backup Vault (`vault-01`)
+# 3. Taint control-01 so user/storage workloads schedule only onto k3s-store-* nodes
+sudo k3s kubectl taint nodes control-01 CriticalAddonsOnly=true:NoSchedule --overwrite
 
-Install Host 2 using the **Axonwall Vault Edition ISO** (see [ZFS & Vault Storage Docs](/docs/zfs-nas-storage)). The Vault runs SeaweedFS 4.48 with only TCP `22` (SSH) and TCP `8333` (TLS S3 gateway) open, keeping management domains strictly separate from your K3s and workstation users.
+# 4. Print the K3s cluster join token & control-plane node status (needed for Hosts 3..N)
+sudo cat /var/lib/rancher/k3s/server/node-token
+sudo k3s kubectl get nodes -o wide`} />
 
-<CodeBlock title="Host 2 (vault-01): Configure Dedicated ZFS Storage Device & Verify WORM Immutability" language="bash" code={`# 1. Assign dedicated backup drive (by-id preferred) in /etc/axonwall/vault.env
+<Callout type="tip" title="Confirm Machine #1 Readiness Before Proceeding">
+Do not move on to `vault-01` until `ping 10.0.0.1`, `ping 1.1.1.1`, `dig +short control-01.axonwall.local @10.0.0.2`, and `sudo k3s kubectl get nodes` all succeed on `control-01`.
+</Callout>
+
+## Step 2 (Bring Up Second): Deploy Dedicated Immutable Vault (`vault-01`)
+
+Install Host 2 (`vault-01`) using the **Axonwall Vault Edition ISO** (see [ZFS & Vault Storage Docs](/docs/zfs-nas-storage)). `vault-01` disables K3s and the Web Console, opening only `TCP 22` (SSH) and `TCP 8333` (TLS SeaweedFS S3).
+
+1. During install (or via `/etc/axonwall/interfaces.yaml`), assign `vault-01` static IP **`10.0.0.20/24`**, gateway **`10.0.0.1`**, and DNS **`10.0.0.2`**.
+2. Point Chrony NTP on `vault-01` to `control-01` (`10.0.0.2`) so Object Lock compliance timestamps cannot drift.
+3. Assign your dedicated backup drive (by `/dev/disk/by-id/...`), provision the `backups` S3 bucket (`COMPLIANCE` 30-day retention), verify `403 DeleteObject` enforcement, and copy **only** the public Vault CA cert plus write-only `backup-writer` credentials back to `control-01`:
+
+<CodeBlock title="Machine #2 (vault-01): Lock NTP, Provision SeaweedFS WORM Pool & Export Writer Credentials" language="bash" code={`# On vault-01:
+# 1. Sync NTP to control-01 (10.0.0.2) before activating Object Lock
+echo "server 10.0.0.2 iburst" | sudo tee /etc/chrony/sources.d/axonwall-hub.sources
+sudo systemctl restart chrony && chronyc waitsync 10 0.1
+
+# 2. Assign dedicated backup drive (by-id preferred) in /etc/axonwall/vault.env
 echo 'VAULT_DATA_DEVICE=/dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_EXAMPLE' | sudo tee -a /etc/axonwall/vault.env
 
-# 2. Provision SeaweedFS ZFS pool, 'backups' bucket (Object Lock COMPLIANCE 30d), and prove 403 DeleteObject
+# 3. Provision SeaweedFS ZFS pool, 'backups' bucket (Object Lock COMPLIANCE 30d), and prove 403 DeleteObject
 sudo axonwall-vault-provision --write-config
 sudo axonwall-vault-provision --ensure
 sudo axonwall-vault-status
 
-# 3. Copy ONLY the appliance CA cert & write-only 'backup-writer' credentials (NEVER vault-admin)
-scp root@10.0.0.20:/etc/axonwall/certs/ca.crt /etc/axonwall/certs/vault-ca.crt
-sudo grep -A4 'backup-writer' /etc/axonwall/vault-s3-credentials.json`} />
+# On control-01 (Machine #1):
+# 4. Copy ONLY the Vault CA cert and read the write-only 'backup-writer' S3 key (NEVER vault-admin)
+sudo scp root@10.0.0.20:/etc/axonwall/certs/ca.crt /etc/axonwall/certs/vault-ca.crt
+ssh root@10.0.0.20 'sudo grep -A4 "backup-writer" /etc/axonwall/vault-s3-credentials.json'`} />
 
-<Callout type="warning" title="Separate Root Admin Domain & Chrony NTP Lock">
-Never reuse SSH keys or OpenLDAP SSO accounts from your compute fleet on `vault-01`. Object Lock expiration relies on wall-clock integrity, so point `vault-01` Chrony NTP to `ichabod` (`10.0.0.2`).
+<Callout type="warning" title="Keep Root Admin Domains & Credentials Separate">
+Never reuse SSH keys, `vault-admin` credentials, or OpenLDAP SSO accounts from your compute fleet on `vault-01`. Backup clients only ever receive the `backup-writer` keypair, which can upload new snapshots but cannot delete or shorten retention on existing objects.
 </Callout>
 
-## Step 3: Join Multiple `Barebones K3s + Storage` Hosts (`3..N`)
+## Step 3 (Bring Up Third+): Prepare & Join `Barebones K3s + Storage` Nodes (`3..N`)
 
-Install Hosts `3..N` using the [Barebones K3s + Storage Edition ISO](/docs/installer-raid-zfs#k3s-storage-edition). These nodes omit perimeter firewall daemons and boot straight into OpenZFS + containerd/K3s + OpenEBS CSI (Mayastor NVMe-oF & ZFS-LocalPV), joining `ichabod` over WireGuard Flannel:
+Bring up each compute/storage worker (`k3s-store-01` at `10.0.0.31`, `k3s-store-02` at `10.0.0.32`, and so on) one at a time or in parallel using the [Barebones K3s + Storage Edition ISO](/docs/installer-raid-zfs#k3s-storage-edition). These nodes omit perimeter firewall daemons and boot directly into OpenZFS + `containerd`/`k3s` + OpenEBS CSI (`ZFS-LocalPV` & `Mayastor` NVMe-oF).
 
-<CodeBlock title="On Each Storage/K3s Node (k3s-store-01..0N): Join Cluster & Expose ZFS/Mayastor Pools" language="bash" code={`# 1. Point k3s-agent (or secondary server for 3+ node etcd quorum) at ichabod (10.0.0.2)
+### Pre-Join Checklist on Every New Storage Node
+
+1. Confirm the node received its reserved IP (`10.0.0.31..3N`), gateway (`10.0.0.1`), and DNS (`10.0.0.2`), and can reach `https://10.0.0.2:6443`.
+2. Verify clock sync (`chronyc tracking` pointed at `10.0.0.2`) and HugePages (`vm.nr_hugepages = 1024` if enabling Mayastor NVMe-oF).
+3. Ensure the ZFS data pool (for example `tank` or NVMe devices for Mayastor) is initialized locally before starting `k3s-agent`.
+
+### Join Each Node to `control-01`
+
+<CodeBlock title="On Each Storage/K3s Node (k3s-store-01..0N): Join Cluster & Expose Storage Pools" language="bash" code={`# 1. Verify connectivity to control-01 API server and sync NTP
+curl -sk https://10.0.0.2:6443/ping || nc -zv 10.0.0.2 6443
+chronyc tracking
+
+# 2. Configure k3s-agent to join control-01 (10.0.0.2) with storage role labels
+sudo mkdir -p /etc/rancher/k3s
 sudo tee /etc/rancher/k3s/config.yaml >/dev/null <<'EOF'
 server: https://10.0.0.2:6443
-token: "<NODE_TOKEN_FROM_ICHABOD>"
+token: "<NODE_TOKEN_FROM_CONTROL_01>"
+node-ip: "10.0.0.31"
 node-label:
   - "axonwall.io/role=k3s-storage"
   - "openebs.io/engine=mayastor"
 EOF
+
+# 3. Enable and start k3s-agent
 sudo systemctl enable --now k3s-agent
 
-# 2. Verify all storage nodes appear Ready with HugePages enabled for Mayastor NVMe-oF
-sudo k3s kubectl get nodes -o wide`} />
+# 4. Back on control-01: confirm all storage nodes show Ready & schedulable
+sudo k3s kubectl get nodes -o wide
+sudo k3s kubectl get storageclass`} />
+
+<Callout type="info" title="Multi-Server Etcd Quorum (Optional 3+ Control-Plane Nodes)">
+If you want HA Kubernetes control plane in this tier, set `cluster-init: true` on `control-01` (or promote two storage nodes with `server: https://10.0.0.2:6443` running `k3s` instead of `k3s-agent`) so etcd has 3 voters. See the [Production Data Center Guide](/docs/deployment-guides/production-datacenter) for full 3-node etcd + dual Master HA.
+</Callout>
 
 ## Step 4: Stream Config, K3s Etcd & ZFS Snapshots to `vault-01`
 
-Connect Kopia/Restic backup jobs on `ichabod` and your K3s storage nodes to `https://10.0.0.20:8333` using `backup-writer` and pinned CA `/etc/axonwall/certs/vault-ca.crt`, then run a non-destructive restore drill:
+Connect client-encrypted Kopia backup jobs on `control-01` (and any local storage datasets on `k3s-store-01..0N`) to `https://10.0.0.20:8333` using `backup-writer` and the pinned `/etc/axonwall/certs/vault-ca.crt`, then run a non-destructive restore drill:
 
-<CodeBlock title="Connect Client-Encrypted Kopia Repository & Test Restore Drill" language="bash" code={`# Point Kopia on ichabod / storage hosts at vault-01 using write-only backup-writer S3 keys
+<CodeBlock title="Connect Client-Encrypted Kopia Repository & Test Restore Drill" language="bash" code={`# On control-01: initialize client-encrypted Kopia repo against vault-01 using backup-writer keys
 SSL_CERT_FILE=/etc/axonwall/certs/vault-ca.crt \\
 kopia repository create s3 \\
   --bucket=backups \\
@@ -94,7 +135,7 @@ kopia repository create s3 \\
 # Snapshot GitOps configs, OpenLDAP LDIF, K3s etcd, and ZFS datasets
 kopia snapshot create /etc/axonwall /var/lib/axonwall /var/lib/rancher/k3s/server/db/snapshots
 
-# Prove Immutability: attempting early deletion MUST fail cleanly; test restore to /tmp/restore-drill
+# Prove Immutability & Restore: verify restore to /tmp/restore-drill works
 kopia restore latest:/etc/axonwall /tmp/restore-drill && ls -la /tmp/restore-drill`} />
 
-**Need zero-single-point-of-failure HA?** Upgrade both the UKI perimeter (`zeus-01/02`) and the control plane (`axonwall-master-01/02`) in the Production Data Center guide.[Production Data Center Guide](/docs/deployment-guides/production-datacenter)
+**Need zero-single-point-of-failure HA across perimeter switches, bare-metal Edge UKIs, and dual Configuration Masters?** Continue to the [Production Data Center HA & Bare-Metal UKI Guide](/docs/deployment-guides/production-datacenter).

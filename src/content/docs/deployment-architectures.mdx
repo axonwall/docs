@@ -6,8 +6,8 @@ Axonwall separates the **untrusted WAN edge** from internal infrastructure using
 | :--- | :--- | :--- | :--- |
 | **Perimeter UKI** | 1 virtual UKI (`zeus` VM, `10.0.0.3` / VIP `10.0.0.1`) | 1 virtual UKI (`zeus` VM on Host 1) | 2 bare-metal UKIs (`zeus-01` `.3` + `zeus-02` `.4`, VIP `.1`) |
 | **Control Host(s)** | 1 host (`ichabod`, `10.0.0.2`) all-in-one | 1 dedicated control host (`ichabod`, `10.0.0.2`) | 2 HA masters (`10.0.0.11/.12`) sharing VIP `10.0.0.2` + `10.0.99.0/30` P2P sync |
-| **Immutable Vault** | Local ZFS snapshots | 1 Vault Edition host (`vault-01`, `10.0.0.20:8333`) | 1 VLAN-isolated Vault (`10.11.30.20:8333`, Compliance 30d+ WORM) |
-| **K3s & Storage** | Single-node ZFS + K3s on host | `3..N` Barebones K3s + Storage nodes (`10.0.0.31+`) | Multi-rack HA K3s control + NVMe-oF OpenEBS Mayastor & ZFS (`10.11.20.0/24`) |
+| **Immutable Vault** | Local ZFS snapshots | 1 Vault Edition host (`vault-01`, `10.0.0.20:8333`) | 1 VLAN-isolated Vault (`10.30.0.20:8333`, Compliance 30d+ WORM) |
+| **K3s & Storage** | Single-node ZFS + K3s on host | `3..N` Barebones K3s + Storage nodes (`10.0.0.31+`) | Multi-rack HA K3s control + NVMe-oF OpenEBS Mayastor & ZFS (`10.20.0.0/24`) |
 | **Interactive Guide** | [`axonwall.com/docs/deployment-guides/homelab-all-in-one`](https://axonwall.com/docs/deployment-guides/homelab-all-in-one) | [`axonwall.com/docs/deployment-guides/midrange-cluster`](https://axonwall.com/docs/deployment-guides/midrange-cluster) | [`axonwall.com/docs/deployment-guides/production-datacenter`](https://axonwall.com/docs/deployment-guides/production-datacenter) |
 
 ---
@@ -56,7 +56,7 @@ flowchart TB
   Z1 -->|wss://10.0.0.2:2966| M1["axonwall-master-01 (10.0.0.11)<br/>Hub VIP 10.0.0.2/24"]
   Z2 -->|wss://10.0.0.2:2966| M2["axonwall-master-02 (10.0.0.12)<br/>Hot Standby"]
   M1 <-->|eth3 10.0.99.1/30 <-> .2/30<br/>VRRP, conntrackd 3780, mTLS 9876, LDAPS, ZFS| M2
-  M1 --> VAULT["VLAN 30: vault-01 (10.11.30.20:8333)<br/>TCP 8333 PutOnly / Restricted SSH"]
+  M1 --> VAULT["VLAN 30: vault-01 (10.30.0.20:8333)<br/>TCP 8333 PutOnly / Restricted SSH"]
   M1 --> K3S["VLAN 20: k3s-cp-01..03 + k3s-store-01..0M<br/>HA Etcd + NVMe-oF Mayastor & ZFS"]
 ```
 

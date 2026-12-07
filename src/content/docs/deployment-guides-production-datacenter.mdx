@@ -1,44 +1,63 @@
 import { RELEASE_TAG } from '@/lib/release';
 
-Back to Deployment Topologies
-
-[/docs/deployment-guides](/docs/deployment-guides)
+Back to Deployment Topologies: [/docs/deployment-guides](/docs/deployment-guides)
 
 Tier 3 Guide • Production Data Center HA • {RELEASE_TAG}
 
-# Production Data Center High-Availability Setup Guide
+# Production Data Center High-Availability & Bare-Metal UKI Guide
 
-Zero-single-point-of-failure architecture engineered for colocation cages and multi-rack private clouds:** 2 bare-metal Edge UKIs (`zeus-01` & `zeus-02`)** in Active/Standby HA at the WAN edge, **2 full Axonwall hosts** sitting behind the firewall as 6-plane HA configuration masters, **1 VLAN-isolated Immutable Vault**, and **N K3s + NVMe-oF OpenEBS Mayastor & ZFS storage nodes**.
+Zero-single-point-of-failure architecture engineered for colocation cages and multi-rack private clouds: **2 bare-metal Edge UKIs (`zeus-01` & `zeus-02`)** in Active/Standby HA at the WAN edge, **2 full Axonwall hosts** behind the firewall as 6-plane HA configuration masters, **1 VLAN-isolated Immutable Vault**, and **N K3s + NVMe-oF OpenEBS Mayastor & ZFS storage nodes**.
 
 ![Production Data Center Axonwall isometric diagram depicting dual bare-metal UKIs, dual HA masters behind firewall, isolated Vault with amber padlock, and 4-node K3s storage rack](/docs/deployment-guides/production-datacenter.png)
 
 <DatacenterHaArchitectureSvg />
 
+## Master Bring-Up Sequence (Which Machine Starts First?)
+
+In a full Data Center deployment, **bring up the internal Masters before flashing and enrolling the bare-metal Edge UKIs** so the floating Hub VIP (`10.0.0.2:2966`), shared mTLS Hub CA, and ZTP enrollment tokens already exist when `zeus-01` and `zeus-02` first boot:
+
+| Phase | Machine(s) | Order | IP / VIP | Dependency & Join Target |
+| --- | --- | --- | --- | --- |
+| **Phase 0** | Core Switches & VLANs | Pre-flight | `VLAN 4000, 4001, 10, 20, 30` | Isolate WAN (`4000`) to `zeus-01/02` only; patch `eth3` DAC between Masters |
+| **Phase 1** | `master-01` → then `master-02` | **Machines #1 & #2 (Start Here)** | `.11`, `.12` → Hub VIP `10.0.0.2/24` | `master-01` initializes Hub CA + VIP first; `master-02` joins over `10.0.99.0/30` |
+| **Phase 2** | `zeus-01` → then `zeus-02` | **Machines #3 & #4 (Bare-Metal UKI)** | `.3`, `.4` → GW VIP `10.0.0.1/24` | `zeus-01` enrolls to `wss://10.0.0.2:2966` Active; `zeus-02` joins Standby |
+| **Phase 3** | `vault-01` | **Machine #5** | `10.30.0.20/24` (`VLAN 30`) | Chrony NTP to `10.0.0.2`; S3 WORM `8333` open only to Control + `VLAN 20` |
+| **Phase 4** | `k3s-cp-01..03` → `k3s-store-01..0M` | **Machines #6..N** | `10.20.0.11–13`, `10.20.0.31+` | `k3s-cp-01` inits etcd (`cluster-init`); `cp-02/03` join servers; `store-*` join agents |
+
 ## VLAN, Subnet & Hardware Architecture Matrix
 
 | Zone / Segment | VLAN / Link | Subnet / VIPs | Hosts & SKU |
 | --- | --- | --- | --- |
-| WAN Transit | VLAN 4000 | ISP /30 or BGP /24 + Shared WAN MAC | **Only** `zeus-01` & `zeus-02` (`sku-x86-enterprise-10g-25g`) |
-| Edge UKI HA Sync | VLAN 4001 | 10.254.0.0/30 | Dedicated heartbeat + standby WAN port fencing between `zeus-01/02` |
-| Core Control & LAN | VLAN 10 | 10.0.0.0/24 • GW VIP `10.0.0.1` • Hub VIP `10.0.0.2` | `zeus-01` (`.3`), `zeus-02` (`.4`), `master-01` (`.11`), `master-02` (`.12`) |
-| Master P2P HA Sync | Direct DAC/Fiber (`eth3`) | 10.0.99.1/30 &lt;-> 10.0.99.2/30 | Keepalived VRRP, `conntrackd` 3780, mTLS 9876, LDAPS, ZFS Send |
-| K3s & NVMe-oF Fabric | VLAN 20 | 10.11.20.0/24 | `k3s-cp-01..03` (`.11–.13`) + `k3s-store-01..0M` (`.31+`) |
-| Isolated WORM Vault | VLAN 30 | 10.11.30.0/24 (`10.11.30.20:8333`) | `vault-01` (TCP 8333 PutOnly from backup clients; SSH restricted) |
+| WAN Transit | `VLAN 4000` | ISP `/30` or BGP `/24` + Shared WAN MAC | **Only** `zeus-01` & `zeus-02` (`sku-x86-enterprise-10g-25g`) |
+| Edge UKI HA Sync | `VLAN 4001` | `10.254.0.0/30` | Dedicated heartbeat + standby WAN port fencing between `zeus-01/02` |
+| Core Control & LAN | `VLAN 10` | `10.0.0.0/24` • GW VIP `10.0.0.1` • Hub VIP `10.0.0.2` | `zeus-01` (`.3`), `zeus-02` (`.4`), `master-01` (`.11`), `master-02` (`.12`) |
+| Master P2P HA Sync | Direct DAC/Fiber (`eth3`) | `10.0.99.1/30` ↔ `10.0.99.2/30` | Keepalived VRRP, `conntrackd` `3780`, mTLS `9876`, LDAPS, ZFS Send |
+| K3s & NVMe-oF Fabric | `VLAN 20` | `10.20.0.0/24` | `k3s-cp-01..03` (`.11–.13`) + `k3s-store-01..0M` (`.31+`) |
+| Isolated WORM Vault | `VLAN 30` | `10.30.0.0/24` (`10.30.0.20:8333`) | `vault-01` (TCP `8333` PutOnly from backup clients; SSH OOB restricted) |
 
-## Step 1: Wire & Segregate Switching Trunks
+---
 
-- **Never trunk `VLAN 4000` (WAN) to Configuration Masters:** only the two 1U bare-metal Edge UKIs ( `zeus-01` , `zeus-02` ) terminate untrusted ISP/BGP frames.
-- Run a direct 10GbE SFP+ DAC or fiber patch between `axonwall-master-01` and `axonwall-master-02` ( `eth3` ) for low-jitter VRRP, `conntrackd` , SQLite WAL streaming, and `zfs send` .
-- Configure redundant LACP ( `802.3ad` ) trunks from both switches to the K3s + NVMe-oF storage nodes on `VLAN 20` and dedicate `VLAN 30` exclusively to `vault-01` .
+## Phase 0: Wire & Segregate Switching Trunks
 
-## Step 2: Deploy Dual Configuration Masters Behind the Firewall (HA)
+- **Never trunk `VLAN 4000` (WAN) to Configuration Masters**: only the two 1U bare-metal Edge UKIs (`zeus-01`, `zeus-02`) terminate untrusted ISP/BGP frames.
+- Run a direct 10GbE SFP+ DAC or fiber patch between `axonwall-master-01` and `axonwall-master-02` (`eth3`) for low-jitter VRRP, `conntrackd`, SQLite WAL streaming, and `zfs send`.
+- Configure redundant LACP (`802.3ad`) trunks from both switches to `k3s-cp-*` and `k3s-store-*` on `VLAN 20`, and isolate `vault-01` on `VLAN 30`.
 
-Install `axonwall-master-01` (`10.0.0.11`) and `axonwall-master-02` (`10.0.0.12`) using the Full Edition ISO, enable `high-availability` and `directory-ldap`, and configure them in Active/Passive HA sharing the floating Hub VIP `10.0.0.2/24` (so both `zeus-01` and `zeus-02` always connect to `wss://10.0.0.2:2966/ws/satellite` regardless of which Master is active):
+---
 
-<CodeBlock title="/etc/axonwall/ha.yaml on axonwall-master-01 (MASTER) & axonwall-master-02 (BACKUP)" language="yaml" code={`# Enable HA + LDAP modules on BOTH Masters first:
+## Phase 1 (Start First): Bring Up Dual Configuration Masters (`master-01`, then `master-02`)
+
+Always bring up **`axonwall-master-01` first**, followed by **`axonwall-master-02`**. Both run the **Axonwall Full Edition ISO** behind the firewall on `VLAN 10` and share the floating Hub VIP **`10.0.0.2/24`**.
+
+### 1A. Initialize `axonwall-master-01` (Machine #1)
+
+1. Install the Full Edition ISO on `master-01` with `vlan10` IP `10.0.0.11/24` and direct P2P `eth3` IP `10.0.99.1/30`.
+2. Enable `high-availability`, `directory-ldap`, `core-nas`, `core-k3s`, and `etckeeper-audit`.
+3. Configure `/etc/axonwall/ha.yaml` as `role: master` (`priority: 150`) owning Hub VIP `10.0.0.2/24`, apply with `axonwallctl apply --auto-confirm`, and verify `10.0.0.2` is active on `vlan10` and `/etc/axonwall/certs/ca.crt` exists.
+
+<CodeBlock title="Machine #1 (/etc/axonwall/ha.yaml on axonwall-master-01)" language="yaml" code={`# Enable HA + LDAP modules on BOTH Masters first:
 # sudo axonwallctl plugin enable high-availability directory-ldap core-nas core-k3s etckeeper-audit
 
-# /etc/axonwall/ha.yaml on axonwall-master-01 (Primary; Master-02 uses role: backup, peerAddress: 10.0.99.1)
 ha:
   enabled: true
   nodeRole: master
@@ -80,76 +99,212 @@ ha:
     vpn: true
     sqlite: true`} />
 
-<Callout type="tip" title="Share One Hub mTLS CA Across Both Masters">
-Axonwall's HA Engine (`/api/v1/sync/pki-enroll` over TCP `9876`) plus state/ZFS sync ensures both Masters validate `zeus-01` and `zeus-02` client certificates against the exact same Hub CA after a Master failover.
+### 1B. Join `axonwall-master-02` (Machine #2)
+
+1. Install the Full Edition ISO on `master-02` with `vlan10` IP `10.0.0.12/24` and `eth3` IP `10.0.99.2/30`.
+2. Enable the same plugins, then write `/etc/axonwall/ha.yaml` with `role: backup`, `priority: 100`, `peerAddress: 10.0.99.1`, `peerIp: 10.0.99.1`, and the **same** `syncPassword`.
+3. Apply on `master-02` and verify 6-plane HA sync + shared Hub CA replication (`ha.yaml` sync over `:9876` + `/api/v1/sync/pki-enroll`) before bringing up the bare-metal Edge UKIs:
+
+<CodeBlock title="Verify Dual Master HA Peer & Shared PKI CA Sync" language="bash" code={`# Run on master-01 after master-02 applies ha.yaml:
+sudo axonwallctl ha status
+ip -4 addr show vlan10 | grep 10.0.0.2
+curl -sk https://10.0.0.2:2966/api/v1/status | head -c 300`} />
+
+<Callout type="tip" title="One Shared Hub mTLS CA Across Both Masters">
+Axonwall's HA Engine (`/api/v1/sync/pki-enroll` over TCP `9876`) replicates the Hub CA and satellite enrollments to `master-02` so `zeus-01` and `zeus-02` validate cleanly against whichever Master currently holds `10.0.0.2`.
 </Callout>
 
-## Step 3: Flash & Enroll Dual Bare-Metal Edge UKIs (`zeus-01` & `zeus-02`)
+---
 
-Both perimeter firewalls boot signed `axonwall-edge-sku-x86-enterprise-10g-25g.efi` images into RAM (no writable disk OS), sharing one virtual WAN MAC (`sharedWanMac`) and one LAN Gateway VIP (`10.0.0.1/24`). `zeus-02` keeps its WAN NIC hardware-fenced (`standby`) until `zeus-01` misses 3 heartbeats on `VLAN 4001`:
+<a id="bare-metal-uki-prep"></a>
 
-<CodeBlock title="Build Signed Enterprise 10G/25G UKI & Provision Active/Standby Bare-Metal Satellites" language="bash" code={`# 1. Build signed enterprise 10G/25G UEFI UKI for PXE / USB / ESP direct boot
+## Phase 2 (Machines #3 & #4): How to Prepare a Bare-Metal UKI Edge Host (`zeus-01` & `zeus-02`)
+
+Unlike full Axonwall nodes, a **bare-metal Edge UKI host has no Debian installer ISO, no writable root OS, no shell, and no SSH**. You prepare a single EFI executable (`axonwall-edge-<sku>.efi`) compiled for your NIC/hardware SKU and boot it directly from UEFI into RAM.
+
+### Step 2.1: Hardware & UEFI BIOS Preparation (Both `zeus-01` & `zeus-02`)
+
+Configure the server BIOS/UEFI on both perimeter boxes before booting:
+
+- **Boot Mode**: Set **UEFI-Only** (disable Legacy BIOS / CSM).
+- **Secure Boot**: Either temporarily set **Disabled** for unsigned testing, or enroll your custom signing certificate (`uki-sign.pem`) into the motherboard UEFI `db` keys when using PE-signed UKIs.
+- **Hardware Watchdog**: Enable BIOS/chipset watchdog (`iTCO_wdt` / IPMI watchdog) so PID 1 (`/dev/watchdog`) automatically resets a hung kernel in under 15 seconds.
+- **Serial Console**: Enable COM1 / SOL (`115200 8N1`, `ttyS0`) for out-of-band boot visibility via IPMI/iDRAC/iLO.
+- **NIC Ordering**: Note which physical port maps to `eth0` (WAN `VLAN 4000`), `eth1` (LAN `VLAN 10`), and `eth2` (HA Sync `VLAN 4001`).
+
+### Step 2.2: Build (or Download) the Hardware-SKU Signed UKI & Fetch Hub CA + ZTP Token
+
+On `master-01` (or your build workstation), grab `/etc/axonwall/certs/ca.crt` and a Zero-Touch Provisioning token (`ztpToken`), and build the `sku-x86-enterprise-10g-25g` (or `sku-x86-intel-n100-i226` / `sku-arm64-router`) full UKI:
+
+<CodeBlock title="On master-01: Build Signed Enterprise 10G/25G UKI & Export Hub Trust Material" language="bash" code={`# 1. Build signed enterprise 10G/25G UEFI UKI (outputs packaging/edge-uki/output/axonwall-edge-sku-x86-enterprise-10g-25g.efi)
 ./packaging/edge-uki/build-edge-uki.sh \\
   --sku sku-x86-enterprise-10g-25g \\
   --mode full-uki \\
+  --hub wss://10.0.0.2:2966/ws/satellite \\
   --kexec-sign-cert /etc/axonwall/certs/uki-sign.pem \\
   --kexec-sign-key /etc/axonwall/certs/uki-sign.key
 
-# 2. Kernel cmdline on zeus-01 (Active) & zeus-02 (Standby) pointing to Floating Hub VIP 10.0.0.2:2966
-# zeus-01 (10.0.0.3 mgmt, VIP 10.0.0.1, Active):
-#   axonwall.hub=wss://10.0.0.2:2966/ws/satellite axonwall.id=zeus-01 \\
-#   axonwall.token=<ZTP_TOKEN> axonwall.sku=sku-x86-enterprise-10g-25g \\
-#   axonwall.ha_role=active axonwall.wan=eth0.4000:dhcp \\
-#   axonwall.lan=eth1.10:10.0.0.3/24:10.0.0.1/24 axonwall.sync=eth2.4001:10.254.0.1/30
+# 2. Check the SHA-256 & ZTP token + CA cert to embed in cloud-init seed
+sha256sum packaging/edge-uki/output/axonwall-edge-sku-x86-enterprise-10g-25g.efi
+sudo cat /etc/axonwall/edge-ztp.token
+cat /etc/axonwall/certs/ca.crt`} />
 
-# zeus-02 (10.0.0.4 mgmt, Standby WAN-fenced):
-#   axonwall.hub=wss://10.0.0.2:2966/ws/satellite axonwall.id=zeus-02 \\
-#   axonwall.token=<ZTP_TOKEN> axonwall.sku=sku-x86-enterprise-10g-25g \\
-#   axonwall.ha_role=standby axonwall.wan=eth0.4000:dhcp \\
+### Step 2.3: Choose Your Bare-Metal Boot Method
+
+Pick **Method A** (local flash/NVMe — recommended for zero-dependency boot even if switches/PXE are offline), **Method B** (diskless iPXE netboot), or **Method C** (BMC Virtual Media):
+
+#### Method A: Flash Local NVMe / Industrial USB Drive (ESP + `cidata` NoCloud Seed — Recommended)
+
+PID 1's pure-Go Cloud-Init engine automatically detects a read-only `vfat` partition labeled **`cidata`** on any block device, loads `user-data` & `meta-data`, and immediately unmounts it. Create a tiny 544 MiB layout on an industrial USB drive or small local NVMe (`/dev/sdX`):
+
+<CodeBlock title="Prepare a Bootable Bare-Metal UKI Drive (EFI Partition + cidata Partition)" language="bash" code={`DISK=/dev/sdX   # Replace with target USB or NVMe device for zeus-01 (repeat for zeus-02!)
+
+# 1. Partition with GPT: Partition 1 = 512 MiB EFI System Partition, Partition 2 = 32 MiB cidata seed
+sudo sgdisk --zap-all "$DISK"
+sudo sgdisk -n 1:2048:+512M -t 1:ef00 -c 1:"EFI" "$DISK"
+sudo sgdisk -n 2:0:+32M     -t 2:0700 -c 2:"CIDATA" "$DISK"
+sudo partprobe "$DISK"
+
+sudo mkfs.fat -F 32 -n EFI "\${DISK}1"
+sudo mkfs.fat -F 32 -n cidata "\${DISK}2"
+
+# 2. Copy the single-file UKI as standard UEFI fallback /EFI/BOOT/BOOTX64.EFI
+sudo mkdir -p /mnt/uki-efi/EFI/BOOT /mnt/uki-seed
+sudo mount "\${DISK}1" /mnt/uki-efi
+sudo cp packaging/edge-uki/output/axonwall-edge-sku-x86-enterprise-10g-25g.efi \\
+  /mnt/uki-efi/EFI/BOOT/BOOTX64.EFI
+
+# 3. Write #cloud-config user-data & meta-data onto the cidata partition (zeus-01 example)
+sudo mount "\${DISK}2" /mnt/uki-seed
+cat <<'EOF' | sudo tee /mnt/uki-seed/meta-data >/dev/null
+instance-id: zeus-01
+local-hostname: zeus-01
+EOF
+
+cat <<'EOF' | sudo tee /mnt/uki-seed/user-data >/dev/null
+#cloud-config
+hostname: zeus-01
+axonwall:
+  hub: wss://10.0.0.2:2966/ws/satellite
+  id: zeus-01
+  token: <ZTP_TOKEN_FROM_MASTER_01>
+  sku: sku-x86-enterprise-10g-25g
+  ca_cert: |
+    -----BEGIN CERTIFICATE-----
+    <PASTE /etc/axonwall/certs/ca.crt HERE>
+    -----END CERTIFICATE-----
+  interfaces:
+    - name: wan
+      device: eth0.4000
+      role: wan
+      address: dhcp
+      ipv6_mode: auto
+    - name: lan
+      device: eth1.10
+      role: lan
+      address: 10.0.0.3/24
+      ipv6_mode: delegated
+  ha:
+    enabled: true
+    role: active
+    sync_interface: eth2.4001
+    sync_address: 10.254.0.1/30
+    peer_ip: 10.254.0.2
+    shared_wan_mac: "02:aa:bb:cc:dd:01"
+    virtual_ips:
+      - interface: eth1.10
+        address: 10.0.0.1/24
+EOF
+
+sudo umount /mnt/uki-efi /mnt/uki-seed
+# Repeat for zeus-02 with instance-id: zeus-02, address: 10.0.0.4/24, role: standby, sync_address: 10.254.0.2/30, peer_ip: 10.254.0.1`} />
+
+#### Method B: Diskless iPXE / HTTP Netboot (Zero Local Disk)
+
+If you prefer completely diskless servers booted over the management/PXE network via Axonwall's `netboot-pxe` plugin, serve `axonwall-edge-sku-x86-enterprise-10g-25g.efi` over HTTPS and pass identity/interface parameters on the UEFI kernel command line:
+
+<CodeBlock title="Diskless iPXE Menu Entries for zeus-01 (Active) & zeus-02 (Standby)" language="bash" code={`#!ipxe
+# On zeus-01 (10.0.0.3 mgmt, VIP 10.0.0.1, Active):
+kernel https://10.0.0.2/uki/axonwall-edge-sku-x86-enterprise-10g-25g.efi \\
+  console=ttyS0,115200 axonwall.hub=wss://10.0.0.2:2966/ws/satellite \\
+  axonwall.id=zeus-01 axonwall.token=<ZTP_TOKEN> axonwall.sku=sku-x86-enterprise-10g-25g \\
+  axonwall.ha_role=active axonwall.wan=eth0.4000:dhcp \\
+  axonwall.lan=eth1.10:10.0.0.3/24:10.0.0.1/24 axonwall.sync=eth2.4001:10.254.0.1/30
+boot
+
+# On zeus-02 (10.0.0.4 mgmt, Standby WAN-fenced):
+#   Replace axonwall.id=zeus-02 axonwall.ha_role=standby
 #   axonwall.lan=eth1.10:10.0.0.4/24 axonwall.sync=eth2.4001:10.254.0.2/30`} />
 
-## Step 4: Deploy Isolated Vault Appliance (`VLAN 30`)
+#### Method C: BMC / Redfish Virtual Media
 
-Place `vault-01` (`10.11.30.20/24`) in `VLAN 30`. Configure firewall rules on your Configuration Masters / edge routers so `VLAN 30` denies all inbound ports except `TCP 8333` (SeaweedFS S3 TLS) from designated backup sources and `TCP 22` exclusively from your bastion/OOB management network.
+Create a raw 640 MiB FAT32 disk image using `fallocate` + `losetup` with the exact same `EFI` and `cidata` partitions from Method A, and mount it via your server's **iDRAC / iLO / OpenBMC Virtual Media** to boot straight into RAM.
+
+### Step 2.4: Staged Bare-Metal Edge Bring-Up & Join (`zeus-01`, then `zeus-02`)
+
+1. **Power on `zeus-01` first** (with `zeus-02` still powered off):
+   - Watch serial console (`115200 8N1`): PID 1 boots in ~1.2s, reads `cidata`, configures `eth0.4000`, `eth1.10` (`10.0.0.3` + VIP `10.0.0.1`), and connects to `wss://10.0.0.2:2966/ws/satellite`.
+   - On `master-01`, confirm `zeus-01` appears `ONLINE` and `10.0.0.1` replies over `VLAN 10`.
+2. **Power on `zeus-02` second**:
+   - `zeus-02` sees `zeus-01`'s heartbeat on `VLAN 4001`, keeps its `VLAN 4000` WAN port hardware-fenced (`standby`), joins `wss://10.0.0.2:2966`, and syncs full `nftables` + conntrack state from `zeus-01` / Hub.
+
+<CodeBlock title="On master-01: Verify Both Bare-Metal Edge UKIs Enrolled & Syncing HA" language="bash" code={`sudo axonwallctl fleet list
+ping -c 2 10.0.0.3   # zeus-01 Active
+ping -c 2 10.0.0.4   # zeus-02 Standby
+ping -c 2 10.0.0.1   # Floating Edge LAN Gateway VIP`} />
+
+---
+
+## Phase 3 (Machine #5): Deploy Isolated Vault Appliance (`VLAN 30`)
+
+Install `vault-01` (`10.30.0.20/24`, GW `10.30.0.1`, NTP `10.0.0.2`) using the **Axonwall Vault Edition ISO**. Configure firewall rules on your Configuration Masters / core routers so `VLAN 30` drops all inbound traffic except `TCP 8333` (SeaweedFS S3 TLS) from designated backup sources (`VLAN 10` & `VLAN 20`) and `TCP 22` from your bastion/OOB network:
 
 <CodeBlock title="Vault Firewall Policy in /etc/axonwall/firewall.yaml & Immutability Check" language="yaml" code={`# Allow backup writers on Control + K3s subnets to push WORM snapshots on TCP 8333 only
 - name: allow-backups-to-vault-s3
   action: accept
   direction: forward
   protocol: tcp
-  source: "10.0.0.0/24,10.11.20.0/24"
-  destination: "10.11.30.20/32"
+  source: "10.0.0.0/24,10.20.0.0/24"
+  destination: "10.30.0.20/32"
   dstPort: "8333"
 - name: deny-all-other-vault-ingress
   action: drop
   direction: forward
-  destination: "10.11.30.20/32"`} />
+  destination: "10.30.0.20/32"`} />
 
-## Step 5: Deploy Multi-Rack K3s + NVMe-oF Storage Fleet (`VLAN 20`)
+---
 
-Provision at least 3 HA K3s control-plane/etcd nodes (`k3s-cp-01..03`, `10.11.20.11–13`) and your NVMe-oF / OpenZFS storage workers (`k3s-store-01..0M`, `10.11.20.31+`) with the **Barebones K3s + Storage Edition** ISO. Enable OpenEBS Mayastor 3-replica StorageClasses (`axonwall-replicated-ha`), Cilium eBPF CNI, and Vigilant Octo Waffle (VOW) GitOps.
+## Phase 4 (Machines #6..N): Bring Up Multi-Rack K3s Control Plane & Storage Fleet (`VLAN 20`)
+
+Install each node with the **Barebones K3s + Storage Edition ISO** on `VLAN 20` (`10.20.0.0/24`). Follow this exact server-before-agent join sequence:
+
+1. **First K3s Control Node (`k3s-cp-01`, `10.20.0.11`)**: Start with `cluster-init: true` so embedded etcd initializes cleanly, then read `/var/lib/rancher/k3s/server/node-token`.
+2. **Remaining K3s Control Nodes (`k3s-cp-02` `.12`, `k3s-cp-03` `.13`)**: Point `server: https://10.20.0.11:6443` with the same token to form a 3-node etcd quorum.
+3. **NVMe-oF & ZFS Storage Workers (`k3s-store-01..0M`, `10.20.0.31+`)**: Join as `k3s-agent` pointing at the K3s control plane (or HA API VIP) with `axonwall.io/role=k3s-storage` and `openebs.io/engine=mayastor`.
 
 <CodeBlock title="Verify 3-Node Etcd Quorum, Mayastor NVMe-oF StorageClass & Encrypted Vault Offload" language="bash" code={`sudo k3s kubectl get nodes -l node-role.kubernetes.io/control-plane=true
 sudo k3s kubectl get storageclass axonwall-replicated-ha axonwall-zfs-local
 sudo k3s kubectl get csidrivers
 
 # Configure K3s Etcd S3 snapshots directly to isolated Vault over TLS (CA pinned)
-# --etcd-s3 --etcd-s3-endpoint=10.11.30.20:8333 --etcd-s3-bucket=backups --etcd-s3-folder=dc-k3s-etcd`} />
+# --etcd-s3 --etcd-s3-endpoint=10.30.0.20:8333 --etcd-s3-bucket=backups --etcd-s3-folder=dc-k3s-etcd`} />
 
-## Step 6: Production Chaos & Failover Sign-Off Checklist
+---
+
+## Phase 5: Production Chaos & Failover Sign-Off Checklist
 
 **1. Active Edge UKI Pull-Plug Drill**
 
-Power-off zeus-01 (10.0.0.3). Verify zeus-02 (10.0.0.4) adopts sharedWanMac + 10.0.0.1/24 in under 1 second with zero dropped TCP streams.
+Power off `zeus-01` (`10.0.0.3`). Verify `zeus-02` (`10.0.0.4`) adopts `sharedWanMac` + `10.0.0.1/24` in under 1 second with zero dropped TCP streams.
 
 **2. Configuration Master Failover Drill**
 
-Stop axonwall-master-01. Confirm Keepalived moves Hub VIP 10.0.0.2/24 to master-02, OpenLDAP & Kea continue serving, and zeus-01/02 reconnect to wss://10.0.0.2:2966.
+Stop `axonwall-master-01`. Confirm Keepalived moves Hub VIP `10.0.0.2/24` to `master-02`, OpenLDAP & Kea continue serving, and `zeus-01/02` reconnect to `wss://10.0.0.2:2966`.
 
 **3. Vault Compliance WORM Drill**
 
-Attempt DeleteObjectVersion using backup-writer and vault-admin tokens. Confirm HTTP 403 Denied while restore to a staging directory succeeds.
+Attempt `DeleteObjectVersion` using `backup-writer` and `vault-admin` tokens. Confirm HTTP `403 Denied` while restore to a staging directory succeeds.
 
 **4. K3s Node Drain & Mayastor Failover**
 
-kubectl drain k3s-store-01 --ignore-daemonsets --delete-emptydir-data and confirm stateful StatefulSet pods reattach NVMe-oF Mayastor volumes cleanly.
+Run `kubectl drain k3s-store-01 --ignore-daemonsets --delete-emptydir-data` and confirm stateful StatefulSet pods reattach NVMe-oF Mayastor volumes cleanly.

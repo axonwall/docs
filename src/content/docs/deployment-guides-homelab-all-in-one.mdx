@@ -1,45 +1,57 @@
 import { RELEASE_TAG } from '@/lib/release';
 
-Back to Deployment Topologies
-
-[/docs/deployment-guides](/docs/deployment-guides)
+Back to Deployment Topologies: [/docs/deployment-guides](/docs/deployment-guides)
 
 Tier 1 Guide • Single Host All-in-One • {RELEASE_TAG}
 
 # Home-Lab All-in-One Setup Guide (Virtualized UKI `zeus` + Full Host)
 
-Run the entire Axonwall stack—zero-surface WAN perimeter firewall, DNS/DHCP, WireGuard/OpenVPN, HAProxy, OpenZFS storage, Kubernetes (K3s), and Vigilante SOC—on a single mini-PC, workstation, or homelab server (`ichabod`) while keeping untrusted WAN packets completely isolated from the host OS inside the RAM-only `zeus` UKI micro-VM.
+Run the entire Axonwall stack—zero-surface WAN perimeter firewall, DNS/DHCP, WireGuard/OpenVPN, HAProxy, OpenZFS storage, Kubernetes (K3s), and Vigilante SOC—on a single mini-PC, workstation, or homelab server (`control-01`) while keeping untrusted WAN packets completely isolated from the host OS inside the RAM-only `zeus` UKI micro-VM (`VM 100`).
 
 ![Axonwall Home-Lab All-in-One isometric diagram: ISP ONT into cyan virtualized UKI module zeus inside single chassis with emerald host stack and LAN switch](/docs/deployment-guides/homelab-all-in-one.png)
 
 <HomelabPacketFlowSvg />
 
+## Hardware Prerequisites & BIOS Checklist
+
+Before installing, verify the single physical host meets these baseline requirements:
+
+- **CPU & Virtualization**: 64-bit x86 with **Intel VT-x / AMD-V** enabled in BIOS/UEFI so `/dev/kvm` exists. At least 2 cores (4+ cores recommended when running K3s + Suricata + Vigilante).
+- **Memory**: 8 GiB minimum (16–32 GiB recommended for ZFS ARC + K3s + VMs). Allocate **1024 MiB** to `zeus` (the UKI uses ~200 MiB RSS, leaving ~5× headroom for conntrack and blocklists).
+- **Network**: Minimum **2 NICs** — `enp2s0` (WAN to ISP ONT/modem) and `enp3s0` (LAN to switch/AP), plus optional `enp4s0` (`opt1`) for isolated Wi-Fi/IoT.
+- **Storage**: Single NVMe/SSD or 2-disk ZFS mirror (`zroot` / `tank`).
+
 ## Reference IP & Interface Plan
 
 | Node / Role | Interface / Bridge | Address | Purpose |
 | --- | --- | --- | --- |
-| zeus (VM 100 UKI WAN) | eth0 ↔ tap-edge-wan ↔ br-wan (enp2s0) | DHCPv4 + IPv6 PD /56 | Terminates ISP uplink; host `enp2s0` has zero L3 IPs |
-| zeus (VM 100 UKI Mgmt) | eth1 ↔ tap-edge-lan ↔ br-lan | 10.0.0.3/24 | Dedicated mTLS satellite control & Keepalived health-check IP |
-| Default LAN Gateway VIP | eth1 (primary) / br-lan (failover) | 10.0.0.1/24 | Owned by `zeus` normally; floats to `ichabod` if `zeus` stalls |
-| ichabod (Host Appliance) | br-lan (enp3s0) | 10.0.0.2/24 (GW 10.0.0.1) | Web UI, mTLS hub (`:2966`), Unbound DNS, Kea DHCP, ZFS, K3s, VPN |
+| `zeus` (VM 100 UKI WAN) | `eth0` ↔ `br-wan` (`enp2s0`) | DHCPv4 + IPv6 PD `/56` | Terminates ISP uplink; host `enp2s0` has zero L3 IPs |
+| `zeus` (VM 100 UKI Mgmt) | `eth1` ↔ `br-lan` | `10.0.0.3/24` | Dedicated mTLS satellite control & Keepalived health-check IP |
+| Default LAN Gateway VIP | `eth1` (primary) / `br-lan` (failover) | `10.0.0.1/24` | Owned by `zeus` normally; floats to host if `zeus` stalls |
+| `control-01` (Host Appliance) | `br-lan` (`enp3s0`) | `10.0.0.2/24` (GW `10.0.0.1`) | Web UI (`:2966`), mTLS hub, Unbound DNS, Kea DHCP, ZFS, K3s, VPN |
 
 ## Step 1: Cabling & Full Edition Install
 
-1. Connect your ISP modem/ONT to `enp2s0` (WAN) and your LAN switch to `enp3s0` .
-2. Boot the **Axonwall Full Edition ISO** , select your ZFS mirror or single-NVMe root pool ( `tank` ), set hostname to `ichabod` , and assign an initial management IP on `enp3s0` ( `10.0.0.2/24` ).
-3. Confirm hardware virtualization (Intel VT-x / AMD-V) is enabled so `/dev/kvm` exists for `zeus` .
+1. Connect your ISP modem/ONT to `enp2s0` (WAN) and your LAN switch to `enp3s0` (LAN).
+2. Boot the **Axonwall Full Edition ISO**, select your ZFS mirror or single-NVMe root pool (`tank`), set the hostname (for example `control-01`), and assign the initial management IP on `enp3s0` (`10.0.0.2/24`).
+3. Log in over SSH or local console and verify hardware KVM and NIC names:
 
 <CodeBlock title="Verify KVM Acceleration & Network Devices" language="bash" code={`ls -l /dev/kvm && ip -br link show`} />
 
-## Step 2: Enable All-in-One Core Roles & Plugins
+## Step 2: Enable All-in-One Core Roles & Virtualization Plugins
 
-Fresh installs start lean with only `core-firewall` active. Enable virtualization, high availability (for automatic `10.0.0.1` VIP failover), ZFS NAS, K3s, and Vigilante SOC via CLI or Web Console (`System → Plugins`):
+Fresh installs start lean with only `core-firewall` active. Enable virtualization, high availability (for automatic `10.0.0.1` VIP failover), ZFS NAS, K3s, Vigilante SOC, and optionally the `libvirt` runtime + `virt-manager` hardware editor plugins:
 
-<CodeBlock title="Enable Core Roles on ichabod" language="bash" code={`sudo axonwallctl plugin enable core-virt high-availability core-nas core-k3s core-vigilante etckeeper-audit`} />
+<CodeBlock title="Enable Core Roles & Optional Libvirt Runtime" language="bash" code={`# Enable all-in-one core roles
+sudo axonwallctl plugin enable core-virt high-availability core-nas core-k3s core-vigilante etckeeper-audit
+
+# Optional (recommended): install libvirt runtime + virt-manager VM hardware editor
+sudo axonwallctl plugin install libvirt
+sudo axonwallctl plugin enable libvirt virt-manager`} />
 
 ## Step 3: Delegate WAN (`wan-delegated`) & Configure `br-lan`
 
-Setting the WAN interface role to `wan-delegated` ensures `axonwalld` attaches `enp2s0` to `br-wan` with a locally administered MAC (avoiding L2 MAC duplication with `zeus`), drops host-originated WAN frames in `table bridge axonwall_wan`, and routes `ichabod` via `10.0.0.1`.
+Setting the WAN interface role to `wan-delegated` ensures `axonwalld` attaches `enp2s0` to `br-wan` with a locally administered MAC (avoiding L2 MAC duplication with `zeus`), drops host-originated WAN frames in `table bridge axonwall_wan`, and routes host outbound traffic through `10.0.0.1`.
 
 <CodeBlock title="/etc/axonwall/interfaces.yaml" language="yaml" code={`version: 1
 interfaces:
@@ -61,23 +73,24 @@ interfaces:
     mtu: 1500
     ipv6Mode: delegated`} />
 
-## Step 4: Define Virtualized Edge UKI `zeus` in `/etc/axonwall/virt.yaml`
+## Step 4: Define Virtualized Edge UKI `zeus` (VM 100)
 
-Configure `hostedEdge` with `hostname: zeus`, dual LAN IPs (`10.0.0.3/24` management + `10.0.0.1/24` gateway VIP), inbound port forwards back to `10.0.0.2` (HAProxy, WireGuard, OpenVPN), and return routes for any VPN/OPT subnets hosted on `ichabod`:
+Configure `hostedEdge` in `/etc/axonwall/virt.yaml` (or visually in the Web UI under **Compute & VMs → Hosted Edge (NGFW)** at `/compute/hosted-edge`). Choose `runtime: libvirt` (if you enabled the `libvirt` plugin in Step 2) or `runtime: native` for direct QEMU:
 
 <CodeBlock title="/etc/axonwall/virt.yaml (hostedEdge section)" language="yaml" code={`hostedEdge:
   enabled: true
+  runtime: libvirt                # 'libvirt' (recommended) or 'native' QEMU
   hostname: zeus
   placement: hosted
   ukiSlot: A
   skuProfile: sku-vm-virtio
   vcpus: 2
-  memoryMiB: 256
+  memoryMiB: 1024
   wan:
     hostDevice: enp2s0
     bridgeName: br-wan
     attachMode: bridge
-    macAddress: 60:be:b4:08:9c:34   # Matches ISP/modem MAC if cloned
+    macAddress: 60:be:b4:08:9c:34   # Optional: clone ISP/modem MAC if required
     ipv4Mode: dhcp
     ipv6Mode: auto
     ipv6RequestPrefix: 56
@@ -85,9 +98,9 @@ Configure `hostedEdge` with `hostname: zeus`, dual LAN IPs (`10.0.0.3/24` manage
     bridgeName: br-lan
     hostDevices:
       - enp3s0
-    edgeAddress: 10.0.0.1/24       # Default gateway VIP for LAN clients
-    edgeMgmtAddress: 10.0.0.3/24   # Fixed management & Keepalived probe IP (zeus)
-    hostAddress: 10.0.0.2/24       # ichabod Hub mTLS IP (wss://10.0.0.2:2966)
+    edgeAddress: 10.0.0.1/24        # Default gateway VIP for LAN clients
+    edgeMgmtAddress: 10.0.0.3/24    # Fixed management & Keepalived probe IP (zeus)
+    hostAddress: 10.0.0.2/24        # Host Hub mTLS IP (wss://10.0.0.2:2966)
     ipv6Mode: delegated
   portForwards:
     - proto: tcp
@@ -101,14 +114,14 @@ Configure `hostedEdge` with `hostname: zeus`, dual LAN IPs (`10.0.0.3/24` manage
       targetPort: 51280
       comment: WireGuard wg0
   routes:
-    - destination: 10.11.4.0/24
+    - destination: 10.10.4.0/24
       gateway: 10.0.0.2
       device: eth1
       comment: Return route for WireGuard clients`} />
 
 ## Step 5: Configure `VI_LAN_EDGE_FAILOVER` & Internal DNS for `zeus`
 
-Set Keepalived to `role: backup` watching `trackHostedEdgeIp: 10.0.0.3` so `ichabod` stays in `FAULT` while `zeus` is healthy, and add a DNS host override so `zeus.thalhalla.net` resolves to `10.0.0.3`:
+Set Keepalived to `role: backup` watching `trackHostedEdgeIp: 10.0.0.3` so the host stays in `FAULT` while `zeus` is healthy, and add a DNS host override so `zeus.axonwall.local` resolves to `10.0.0.3`:
 
 <CodeBlock title="/etc/axonwall/ha.yaml & /etc/axonwall/services.yaml snippets" language="yaml" code={`# /etc/axonwall/ha.yaml
 ha:
@@ -132,7 +145,7 @@ dns:
   enabled: true
   hostOverrides:
     - hostname: zeus
-      domain: thalhalla.net
+      domain: axonwall.local
       ip: 10.0.0.3
       description: Hosted Edge UKI NGFW (zeus)`} />
 
@@ -146,17 +159,24 @@ If you edit YAML files directly on disk, keep mode `0660` and ownership `axonwal
 sudo axonwallctl validate
 sudo axonwallctl apply --auto-confirm
 
-# 2. Verify zeus enrolled over mTLS & holds 10.0.0.1 (ichabod holds only 10.0.0.2)
-sudo journalctl -u axonwall-controller -n 15 --no-pager | grep -E "Satellite|zeus"
+# 2. Verify zeus VM 100 is running (under libvirt or native QEMU) and holds 10.0.0.1
+sudo virsh -c qemu:///system list --all 2>/dev/null || ps -ef | grep axonwall-vm-100
 ip -4 addr show br-lan
-dig +short zeus.thalhalla.net @10.0.0.2
+ping -c 2 10.0.0.1 && ping -c 2 1.1.1.1
 
-# 3. Verify br-lan L2 accept rule sits BEFORE scoped ft_fastpath (prevents K3s br_netfilter drops)
+# 3. Verify zeus enrolled over mTLS & DNS resolves
+sudo journalctl -u axonwall-controller -n 15 --no-pager | grep -E "Satellite|zeus"
+dig +short zeus.axonwall.local @10.0.0.2
+
+# 4. Verify br-lan L2 accept rule sits BEFORE scoped ft_fastpath (prevents K3s br_netfilter drops)
 sudo nft list chain inet axonwall forward | head -n 20
 
-# 4. Run explicit LAN-client netns forwarding probe (ICMP + DNS + HTTP + HTTPS)
-TOK=$(sudo tr -d '\\n' < /etc/axonwall/agent.token)
+# 5. Run explicit LAN-client netns forwarding probe (ICMP + DNS + HTTP + HTTPS)
+TOK=$(sudo tr -d '\\n' < /run/axonwall/agent.token)
 sudo curl -sS --unix-socket /run/axonwall/agent-api.sock \\
   -H "X-Axonwall-Agent-Token: $TOK" -X POST http://localhost/v1/diagnostics/forwarding-probe`} />
 
-**Ready to scale out?** When your storage or Kubernetes workloads outgrow a single chassis, move backups to a dedicated Vault and scale workers out using the Midrange Cluster guide.[Midrange Guide](/docs/deployment-guides/midrange-cluster)
+## Managing & Scaling After Initial Setup
+
+- **Adjust VM 100 or switch runtimes**: Visit **Compute & VMs → Hosted Edge (NGFW)** (`/compute/hosted-edge`) in the Web UI or run `sudo axonwallctl virt migrate-runtime 100 --to=libvirt --dry-run` / `sudo axonwallctl virt migrate-runtime 100 --to=libvirt`.
+- **Add dedicated backup Vault & K3s compute/storage hosts**: Proceed to the [Midrange Multi-Host Cluster Guide](/docs/deployment-guides/midrange-cluster).

@@ -20,31 +20,49 @@ You keep the same `10.0.0.1` gateway VIP, `10.0.0.3` Edge ID (`zeus`), and YAML 
 
 <TierComparisonCharts />
 
+## Bring-Up Order at a Glance (Which Machine Starts First?)
+
+When deploying across multiple hosts, **boot order matters** because downstream nodes depend on the control plane for DNS, DHCP reservations, Chrony NTP (required for Vault S3 Object Lock integrity), the Hub mTLS CA, and K3s join tokens:
+
+| Topology Guide | Start First (Machine #1) | Bring Up Second | Bring Up Third / Scale-Out |
+| --- | --- | --- | --- |
+| **[1. Home-Lab All-in-One](/docs/deployment-guides/homelab-all-in-one)** | Single Axonwall Full Host (boots virtualized UKI `zeus` VM 100 locally) | — | Optional additional VMs/LXCs via `core-virt` / `libvirt` |
+| **[2. Midrange Cluster](/docs/deployment-guides/midrange-cluster)** | **Host 1 (`control-01`)** + vUKI `zeus` (WAN, DNS/DHCP, NTP, LDAP, K3s Server) | **Host 2 (`vault-01`)** Immutable S3 WORM Vault | **Hosts 3..N (`k3s-store-01..0N`)** Barebones K3s + Storage nodes joining `control-01` |
+| **[3. Production Data Center HA](/docs/deployment-guides/production-datacenter)** | **Master 1 (`master-01`)** → then **Master 2 (`master-02`)** (6-plane HA + Hub VIP `10.0.0.2`) | **Bare-Metal UKI `zeus-01`** (Active) → then **`zeus-02`** (Standby) | **Vault (`vault-01`, VLAN 30)** → then **K3s CP (`k3s-cp-01..03`)** & **Storage Fleet (`k3s-store-01..0M`)** |
+
 ## Choose Your Step-by-Step Deployment Guide
 
 ### [1. Home-Lab All-in-One (Virtualized UKI + Full Stack)](/docs/deployment-guides/homelab-all-in-one)
 
 ![Home-Lab All-in-One Axonwall isometric diagram showing virtualized Edge UKI and host services in one chassis](/docs/deployment-guides/homelab-all-in-one.png)
 
-Tier 1 • 1 Physical Host
+**Tier 1 • 1 Physical Host** — Ideal for homelabs and compact edge boxes. Runs the virtualized Edge UKI (`zeus` at `10.0.0.3` / VIP `10.0.0.1`) on QEMU/KVM or `libvirt` alongside ZFS NAS, single-node K3s, OpenVPN/WireGuard, Unbound, Kea, HAProxy, and Keepalived failover protection — all on one machine.
 
-Ideal for homelabs and compact edge boxes (`ichabod`). Runs the virtualized Edge UKI (`zeus` at `10.0.0.3` / VIP `10.0.0.1`) on QEMU/KVM alongside ZFS NAS, single-node K3s, OpenVPN/WireGuard, Unbound, Kea, HAProxy, and Keepalived failover protection — all on one machine.
+→ **[Read the Home-Lab All-in-One Step-by-Step Guide](/docs/deployment-guides/homelab-all-in-one)**
+
+---
 
 ### [2. Midrange Cluster (Control + vUKI + Vault + K3s/Storage Fleet)](/docs/deployment-guides/midrange-cluster)
 
 ![Midrange Axonwall Cluster isometric diagram with control host, amber padlocked Vault, and three K3s storage nodes](/docs/deployment-guides/midrange-cluster.png)
 
-Tier 2 • 5+ Physical Hosts
+**Tier 2 • 5+ Physical Hosts** — Separates control from heavy workloads and ransomware-proof backups: start with 1 host for configuration + virtual UKI (`control-01` + `zeus`), bring up 1 dedicated **Vault Edition** host (`vault-01` at `10.0.0.20:8333`) enforcing 30-day S3 Compliance Object Lock, and then join N **Barebones K3s + Storage** nodes for compute and distributed storage.
 
-Separates control from heavy workloads and ransomware-proof backups: 1 host for configuration + virtual UKI (`ichabod` + `zeus`), 1 dedicated **Vault Edition** host (`vault-01` at `10.0.0.20:8333`) enforcing 30-day S3 Compliance Object Lock, and N **Barebones K3s + Storage** nodes for compute and distributed storage.
+→ **[Read the Midrange Multi-Host Bring-Up & Join Guide](/docs/deployment-guides/midrange-cluster)**
+
+---
 
 ### [3. Production Data Center (Dual Bare-Metal UKI HA + Dual Master HA + Vault + K3s)](/docs/deployment-guides/production-datacenter)
 
 ![Production Data Center HA Axonwall isometric diagram with dual bare-metal UKIs, dual HA masters, isolated Vault, and compute storage fleet](/docs/deployment-guides/production-datacenter.png)
 
-Tier 3 • Production Data Center HA
+**Tier 3 • Production Data Center HA** — Zero-single-point-of-failure enterprise architecture: bring up dual HA configuration masters (`master-01/02`) behind the perimeter, prepare and enroll 2 **bare-metal Edge UKI hosts** (`zeus-01` & `zeus-02` on 10G/25G SFP+) in Active/Standby HA, isolate a WORM Vault (`10.30.0.20`), and join a multi-rack K3s + NVMe-oF OpenEBS Mayastor & ZFS storage cluster.
 
-Zero-single-point-of-failure enterprise architecture: 2 bare-metal Edge UKIs (`zeus-01` & `zeus-02` on 10G/25G SFP+) in Active/Standby HA, 2 full Axonwall configuration masters behind the perimeter running 6-plane HA sync, 1 VLAN-isolated WORM Vault (`10.11.30.20`), and multi-rack K3s + NVMe-oF OpenEBS Mayastor & ZFS storage clusters.
+→ **[Read the Production Data Center HA & Bare-Metal UKI Guide](/docs/deployment-guides/production-datacenter)**
+
+<Callout type="info" title="Preparing a Bare-Metal UKI Edge Host">
+Standalone bare-metal perimeter firewalls do not run an installer ISO—you prepare them with a signed hardware-SKU UEFI UKI image (`axonwall-edge-<sku>.efi`) via local ESP/USB + `cidata` partition, diskless iPXE netboot, or BMC Virtual Media. See [Phase 2 of the Production Data Center Guide](/docs/deployment-guides/production-datacenter#bare-metal-uki-prep) or the [Edge UKI Bare-Metal Prep Runbook](/docs/edge-uki-ngfw#bare-metal-prep).
+</Callout>
 
 <Callout type="tip" title="Safety Guardrails Built Into Every Topology">
 Every Hosted Edge deployment uses `Commit-Confirm` gated by an automated synthetic LAN-client `ip netns` forwarding probe (`/v1/diagnostics/forwarding-probe`), scoped `nftables` flowtables that never break `br-lan`/`br-wan` L2 frames under K3s `br_netfilter`, and automatic Keepalived VIP protection checking `zeus` before ever claiming `10.0.0.1`.
