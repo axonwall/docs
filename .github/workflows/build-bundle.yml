@@ -1,0 +1,79 @@
+name: Build Offline Documentation Bundle
+
+# Builds the offline docs-portal bundle (axonwall-docs-<version>.tar.gz +
+# axonwall-docs-latest.tar.gz + .sha256) from this repo's MDX content and
+# publishes it to the rolling `latest` release, which the axonwall
+# monorepo consumes (renamed to its own release version) and signs at
+# release time. The monorepo no longer builds the bundle itself.
+#
+# Versioning: the bundle content is versioned by this repo — the version
+# stamped on the tarball/manifest is the short git SHA by default (or the
+# workflow_dispatch `version` input). The monorepo stamps the release
+# filename with its own release version when it consumes the bundle; the
+# daemon only requires docs/index.html inside the tarball and verifies
+# the tarball against the .sha256 (+ .sig) the monorepo publishes.
+#
+# This workflow has no pull_request trigger and no CI run on PRs (same as
+# the Pages deploy workflow): the bundle is validated by running
+# scripts/build-bundle.sh locally, and by the merge-triggered run here.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to stamp on the bundle (default: short git SHA)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Offline Documentation Bundle
+        run: |
+          VERSION="${{ inputs.version }}"
+          if [ -z "$VERSION" ]; then VERSION="$(git rev-parse --short HEAD)"; fi
+          ./scripts/build-bundle.sh --version "$VERSION"
+
+      - name: Upload Bundle Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: axonwall-docs-bundle
+          path: bundle-output/*
+          retention-days: 7
+
+      - name: Publish Rolling Latest Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "Latest offline documentation bundle"
+          body: |
+            Rolling build of the offline documentation portal bundle from `main`.
+            - **Commit**: ${{ github.sha }}
+            - **Content**: `axonwall-docs-latest.tar.gz` (+ `.sha256`)
+            The monorepo consumes this bundle (renamed to its own release
+            version) and signs it at release time; see axonwall/axonwall.
+          prerelease: true
+          files: |
+            bundle-output/axonwall-docs-latest.tar.gz
+            bundle-output/axonwall-docs-latest.tar.gz.sha256
