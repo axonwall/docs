@@ -14,7 +14,7 @@ The internal Axonwall host pushes signed `nftables` rulesets, static return rout
 
 **Seamless Scale-Out Path**
 
-You keep the same `10.11.5.1` gateway VIP, `10.11.5.3` Edge ID (`zeus`), and YAML schemas as you grow from 1 home-lab box to a Midrange Vault+K3s cluster or a dual-master Data Center.
+You keep the same `10.0.0.1` gateway VIP, `10.0.0.3` Edge ID (`zeus`), and YAML schemas as you grow from 1 home-lab box to a Midrange Vault+K3s cluster or a dual-master Data Center.
 
 ## Tier Comparison & Sizing Matrix
 
@@ -28,7 +28,7 @@ You keep the same `10.11.5.1` gateway VIP, `10.11.5.3` Edge ID (`zeus`), and YAM
 
 Tier 1 • 1 Physical Host
 
-Ideal for homelabs and compact edge boxes (`ichabod`). Runs the virtualized Edge UKI (`zeus` at `10.11.5.3` / VIP `10.11.5.1`) on QEMU/KVM alongside ZFS NAS, single-node K3s, OpenVPN/WireGuard, Unbound, Kea, HAProxy, and Keepalived failover protection — all on one machine.
+Ideal for homelabs and compact edge boxes (`ichabod`). Runs the virtualized Edge UKI (`zeus` at `10.0.0.3` / VIP `10.0.0.1`) on QEMU/KVM alongside ZFS NAS, single-node K3s, OpenVPN/WireGuard, Unbound, Kea, HAProxy, and Keepalived failover protection — all on one machine.
 
 ### [2. Midrange Cluster (Control + vUKI + Vault + K3s/Storage Fleet)](/docs/deployment-guides/midrange-cluster)
 
@@ -36,7 +36,7 @@ Ideal for homelabs and compact edge boxes (`ichabod`). Runs the virtualized Edge
 
 Tier 2 • 5+ Physical Hosts
 
-Separates control from heavy workloads and ransomware-proof backups: 1 host for configuration + virtual UKI (`ichabod` + `zeus`), 1 dedicated **Vault Edition** host (`vault-01` at `10.11.5.20:8333`) enforcing 30-day S3 Compliance Object Lock, and N **Barebones K3s + Storage** nodes for compute and distributed storage.
+Separates control from heavy workloads and ransomware-proof backups: 1 host for configuration + virtual UKI (`ichabod` + `zeus`), 1 dedicated **Vault Edition** host (`vault-01` at `10.0.0.20:8333`) enforcing 30-day S3 Compliance Object Lock, and N **Barebones K3s + Storage** nodes for compute and distributed storage.
 
 ### [3. Production Data Center (Dual Bare-Metal UKI HA + Dual Master HA + Vault + K3s)](/docs/deployment-guides/production-datacenter)
 
@@ -47,5 +47,5 @@ Tier 3 • Production Data Center HA
 Zero-single-point-of-failure enterprise architecture: 2 bare-metal Edge UKIs (`zeus-01` & `zeus-02` on 10G/25G SFP+) in Active/Standby HA, 2 full Axonwall configuration masters behind the perimeter running 6-plane HA sync, 1 VLAN-isolated WORM Vault (`10.11.30.20`), and multi-rack K3s + NVMe-oF OpenEBS Mayastor & ZFS storage clusters.
 
 <Callout type="tip" title="Safety Guardrails Built Into Every Topology">
-Every Hosted Edge deployment uses `Commit-Confirm` gated by an automated synthetic LAN-client `ip netns` forwarding probe (`/v1/diagnostics/forwarding-probe`), scoped `nftables` flowtables that never break `br-lan`/`br-wan` L2 frames under K3s `br_netfilter`, and automatic Keepalived VIP protection checking `zeus` before ever claiming `10.11.5.1`.
+Every Hosted Edge deployment uses `Commit-Confirm` gated by an automated synthetic LAN-client `ip netns` forwarding probe (`/v1/diagnostics/forwarding-probe`), scoped `nftables` flowtables that never break `br-lan`/`br-wan` L2 frames under K3s `br_netfilter`, and automatic Keepalived VIP protection checking `zeus` before ever claiming `10.0.0.1`.
 </Callout>

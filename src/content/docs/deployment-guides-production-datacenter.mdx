@@ -20,7 +20,7 @@ Zero-single-point-of-failure architecture engineered for colocation cages and mu
 | --- | --- | --- | --- |
 | WAN Transit | VLAN 4000 | ISP /30 or BGP /24 + Shared WAN MAC | **Only** `zeus-01` & `zeus-02` (`sku-x86-enterprise-10g-25g`) |
 | Edge UKI HA Sync | VLAN 4001 | 10.254.0.0/30 | Dedicated heartbeat + standby WAN port fencing between `zeus-01/02` |
-| Core Control & LAN | VLAN 10 | 10.11.5.0/24 • GW VIP `10.11.5.1` • Hub VIP `10.11.5.2` | `zeus-01` (`.3`), `zeus-02` (`.4`), `master-01` (`.11`), `master-02` (`.12`) |
+| Core Control & LAN | VLAN 10 | 10.0.0.0/24 • GW VIP `10.0.0.1` • Hub VIP `10.0.0.2` | `zeus-01` (`.3`), `zeus-02` (`.4`), `master-01` (`.11`), `master-02` (`.12`) |
 | Master P2P HA Sync | Direct DAC/Fiber (`eth3`) | 10.0.99.1/30 &lt;-> 10.0.99.2/30 | Keepalived VRRP, `conntrackd` 3780, mTLS 9876, LDAPS, ZFS Send |
 | K3s & NVMe-oF Fabric | VLAN 20 | 10.11.20.0/24 | `k3s-cp-01..03` (`.11–.13`) + `k3s-store-01..0M` (`.31+`) |
 | Isolated WORM Vault | VLAN 30 | 10.11.30.0/24 (`10.11.30.20:8333`) | `vault-01` (TCP 8333 PutOnly from backup clients; SSH restricted) |
@@ -33,7 +33,7 @@ Zero-single-point-of-failure architecture engineered for colocation cages and mu
 
 ## Step 2: Deploy Dual Configuration Masters Behind the Firewall (HA)
 
-Install `axonwall-master-01` (`10.11.5.11`) and `axonwall-master-02` (`10.11.5.12`) using the Full Edition ISO, enable `high-availability` and `directory-ldap`, and configure them in Active/Passive HA sharing the floating Hub VIP `10.11.5.2/24` (so both `zeus-01` and `zeus-02` always connect to `wss://10.11.5.2:2966/ws/satellite` regardless of which Master is active):
+Install `axonwall-master-01` (`10.0.0.11`) and `axonwall-master-02` (`10.0.0.12`) using the Full Edition ISO, enable `high-availability` and `directory-ldap`, and configure them in Active/Passive HA sharing the floating Hub VIP `10.0.0.2/24` (so both `zeus-01` and `zeus-02` always connect to `wss://10.0.0.2:2966/ws/satellite` regardless of which Master is active):
 
 <CodeBlock title="/etc/axonwall/ha.yaml on axonwall-master-01 (MASTER) & axonwall-master-02 (BACKUP)" language="yaml" code={`# Enable HA + LDAP modules on BOTH Masters first:
 # sudo axonwallctl plugin enable high-availability directory-ldap core-nas core-k3s etckeeper-audit
@@ -55,7 +55,7 @@ ha:
       priority: 150
       nopreempt: false
       virtualIps:
-        - 10.11.5.2/24          # Floating Hub VIP (:2966 mTLS Fleet, :443 UI, :53 DNS, :636 LDAPS)
+        - 10.0.0.2/24          # Floating Hub VIP (:2966 mTLS Fleet, :443 UI, :53 DNS, :636 LDAPS)
   conntrackSync:
     enabled: true
     interface: eth3
@@ -86,7 +86,7 @@ Axonwall's HA Engine (`/api/v1/sync/pki-enroll` over TCP `9876`) plus state/ZFS 
 
 ## Step 3: Flash & Enroll Dual Bare-Metal Edge UKIs (`zeus-01` & `zeus-02`)
 
-Both perimeter firewalls boot signed `axonwall-edge-sku-x86-enterprise-10g-25g.efi` images into RAM (no writable disk OS), sharing one virtual WAN MAC (`sharedWanMac`) and one LAN Gateway VIP (`10.11.5.1/24`). `zeus-02` keeps its WAN NIC hardware-fenced (`standby`) until `zeus-01` misses 3 heartbeats on `VLAN 4001`:
+Both perimeter firewalls boot signed `axonwall-edge-sku-x86-enterprise-10g-25g.efi` images into RAM (no writable disk OS), sharing one virtual WAN MAC (`sharedWanMac`) and one LAN Gateway VIP (`10.0.0.1/24`). `zeus-02` keeps its WAN NIC hardware-fenced (`standby`) until `zeus-01` misses 3 heartbeats on `VLAN 4001`:
 
 <CodeBlock title="Build Signed Enterprise 10G/25G UKI & Provision Active/Standby Bare-Metal Satellites" language="bash" code={`# 1. Build signed enterprise 10G/25G UEFI UKI for PXE / USB / ESP direct boot
 ./packaging/edge-uki/build-edge-uki.sh \\
@@ -95,18 +95,18 @@ Both perimeter firewalls boot signed `axonwall-edge-sku-x86-enterprise-10g-25g.e
   --kexec-sign-cert /etc/axonwall/certs/uki-sign.pem \\
   --kexec-sign-key /etc/axonwall/certs/uki-sign.key
 
-# 2. Kernel cmdline on zeus-01 (Active) & zeus-02 (Standby) pointing to Floating Hub VIP 10.11.5.2:2966
-# zeus-01 (10.11.5.3 mgmt, VIP 10.11.5.1, Active):
-#   axonwall.hub=wss://10.11.5.2:2966/ws/satellite axonwall.id=zeus-01 \\
+# 2. Kernel cmdline on zeus-01 (Active) & zeus-02 (Standby) pointing to Floating Hub VIP 10.0.0.2:2966
+# zeus-01 (10.0.0.3 mgmt, VIP 10.0.0.1, Active):
+#   axonwall.hub=wss://10.0.0.2:2966/ws/satellite axonwall.id=zeus-01 \\
 #   axonwall.token=<ZTP_TOKEN> axonwall.sku=sku-x86-enterprise-10g-25g \\
 #   axonwall.ha_role=active axonwall.wan=eth0.4000:dhcp \\
-#   axonwall.lan=eth1.10:10.11.5.3/24:10.11.5.1/24 axonwall.sync=eth2.4001:10.254.0.1/30
+#   axonwall.lan=eth1.10:10.0.0.3/24:10.0.0.1/24 axonwall.sync=eth2.4001:10.254.0.1/30
 
-# zeus-02 (10.11.5.4 mgmt, Standby WAN-fenced):
-#   axonwall.hub=wss://10.11.5.2:2966/ws/satellite axonwall.id=zeus-02 \\
+# zeus-02 (10.0.0.4 mgmt, Standby WAN-fenced):
+#   axonwall.hub=wss://10.0.0.2:2966/ws/satellite axonwall.id=zeus-02 \\
 #   axonwall.token=<ZTP_TOKEN> axonwall.sku=sku-x86-enterprise-10g-25g \\
 #   axonwall.ha_role=standby axonwall.wan=eth0.4000:dhcp \\
-#   axonwall.lan=eth1.10:10.11.5.4/24 axonwall.sync=eth2.4001:10.254.0.2/30`} />
+#   axonwall.lan=eth1.10:10.0.0.4/24 axonwall.sync=eth2.4001:10.254.0.2/30`} />
 
 ## Step 4: Deploy Isolated Vault Appliance (`VLAN 30`)
 
@@ -117,7 +117,7 @@ Place `vault-01` (`10.11.30.20/24`) in `VLAN 30`. Configure firewall rules on yo
   action: accept
   direction: forward
   protocol: tcp
-  source: "10.11.5.0/24,10.11.20.0/24"
+  source: "10.0.0.0/24,10.11.20.0/24"
   destination: "10.11.30.20/32"
   dstPort: "8333"
 - name: deny-all-other-vault-ingress
@@ -140,11 +140,11 @@ sudo k3s kubectl get csidrivers
 
 **1. Active Edge UKI Pull-Plug Drill**
 
-Power-off zeus-01 (10.11.5.3). Verify zeus-02 (10.11.5.4) adopts sharedWanMac + 10.11.5.1/24 in under 1 second with zero dropped TCP streams.
+Power-off zeus-01 (10.0.0.3). Verify zeus-02 (10.0.0.4) adopts sharedWanMac + 10.0.0.1/24 in under 1 second with zero dropped TCP streams.
 
 **2. Configuration Master Failover Drill**
 
-Stop axonwall-master-01. Confirm Keepalived moves Hub VIP 10.11.5.2/24 to master-02, OpenLDAP & Kea continue serving, and zeus-01/02 reconnect to wss://10.11.5.2:2966.
+Stop axonwall-master-01. Confirm Keepalived moves Hub VIP 10.0.0.2/24 to master-02, OpenLDAP & Kea continue serving, and zeus-01/02 reconnect to wss://10.0.0.2:2966.
 
 **3. Vault Compliance WORM Drill**
 

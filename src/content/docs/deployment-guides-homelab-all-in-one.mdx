@@ -19,27 +19,27 @@ Run the entire Axonwall stack—zero-surface WAN perimeter firewall, DNS/DHCP, W
 | Node / Role | Interface / Bridge | Address | Purpose |
 | --- | --- | --- | --- |
 | zeus (VM 100 UKI WAN) | eth0 ↔ tap-edge-wan ↔ br-wan (enp2s0) | DHCPv4 + IPv6 PD /56 | Terminates ISP uplink; host `enp2s0` has zero L3 IPs |
-| zeus (VM 100 UKI Mgmt) | eth1 ↔ tap-edge-lan ↔ br-lan | 10.11.5.3/24 | Dedicated mTLS satellite control & Keepalived health-check IP |
-| Default LAN Gateway VIP | eth1 (primary) / br-lan (failover) | 10.11.5.1/24 | Owned by `zeus` normally; floats to `ichabod` if `zeus` stalls |
-| ichabod (Host Appliance) | br-lan (enp3s0) | 10.11.5.2/24 (GW 10.11.5.1) | Web UI, mTLS hub (`:2966`), Unbound DNS, Kea DHCP, ZFS, K3s, VPN |
+| zeus (VM 100 UKI Mgmt) | eth1 ↔ tap-edge-lan ↔ br-lan | 10.0.0.3/24 | Dedicated mTLS satellite control & Keepalived health-check IP |
+| Default LAN Gateway VIP | eth1 (primary) / br-lan (failover) | 10.0.0.1/24 | Owned by `zeus` normally; floats to `ichabod` if `zeus` stalls |
+| ichabod (Host Appliance) | br-lan (enp3s0) | 10.0.0.2/24 (GW 10.0.0.1) | Web UI, mTLS hub (`:2966`), Unbound DNS, Kea DHCP, ZFS, K3s, VPN |
 
 ## Step 1: Cabling & Full Edition Install
 
 1. Connect your ISP modem/ONT to `enp2s0` (WAN) and your LAN switch to `enp3s0` .
-2. Boot the **Axonwall Full Edition ISO** , select your ZFS mirror or single-NVMe root pool ( `tank` ), set hostname to `ichabod` , and assign an initial management IP on `enp3s0` ( `10.11.5.2/24` ).
+2. Boot the **Axonwall Full Edition ISO** , select your ZFS mirror or single-NVMe root pool ( `tank` ), set hostname to `ichabod` , and assign an initial management IP on `enp3s0` ( `10.0.0.2/24` ).
 3. Confirm hardware virtualization (Intel VT-x / AMD-V) is enabled so `/dev/kvm` exists for `zeus` .
 
 <CodeBlock title="Verify KVM Acceleration & Network Devices" language="bash" code={`ls -l /dev/kvm && ip -br link show`} />
 
 ## Step 2: Enable All-in-One Core Roles & Plugins
 
-Fresh installs start lean with only `core-firewall` active. Enable virtualization, high availability (for automatic `10.11.5.1` VIP failover), ZFS NAS, K3s, and Vigilante SOC via CLI or Web Console (`System → Plugins`):
+Fresh installs start lean with only `core-firewall` active. Enable virtualization, high availability (for automatic `10.0.0.1` VIP failover), ZFS NAS, K3s, and Vigilante SOC via CLI or Web Console (`System → Plugins`):
 
 <CodeBlock title="Enable Core Roles on ichabod" language="bash" code={`sudo axonwallctl plugin enable core-virt high-availability core-nas core-k3s core-vigilante etckeeper-audit`} />
 
 ## Step 3: Delegate WAN (`wan-delegated`) & Configure `br-lan`
 
-Setting the WAN interface role to `wan-delegated` ensures `axonwalld` attaches `enp2s0` to `br-wan` with a locally administered MAC (avoiding L2 MAC duplication with `zeus`), drops host-originated WAN frames in `table bridge axonwall_wan`, and routes `ichabod` via `10.11.5.1`.
+Setting the WAN interface role to `wan-delegated` ensures `axonwalld` attaches `enp2s0` to `br-wan` with a locally administered MAC (avoiding L2 MAC duplication with `zeus`), drops host-originated WAN frames in `table bridge axonwall_wan`, and routes `ichabod` via `10.0.0.1`.
 
 <CodeBlock title="/etc/axonwall/interfaces.yaml" language="yaml" code={`version: 1
 interfaces:
@@ -55,15 +55,15 @@ interfaces:
     role: lan
     type: static
     enabled: true
-    ipv4Address: 10.11.5.2/24
-    ipv4Gateway: 10.11.5.1
+    ipv4Address: 10.0.0.2/24
+    ipv4Gateway: 10.0.0.1
     dhcpServer: true
     mtu: 1500
     ipv6Mode: delegated`} />
 
 ## Step 4: Define Virtualized Edge UKI `zeus` in `/etc/axonwall/virt.yaml`
 
-Configure `hostedEdge` with `hostname: zeus`, dual LAN IPs (`10.11.5.3/24` management + `10.11.5.1/24` gateway VIP), inbound port forwards back to `10.11.5.2` (HAProxy, WireGuard, OpenVPN), and return routes for any VPN/OPT subnets hosted on `ichabod`:
+Configure `hostedEdge` with `hostname: zeus`, dual LAN IPs (`10.0.0.3/24` management + `10.0.0.1/24` gateway VIP), inbound port forwards back to `10.0.0.2` (HAProxy, WireGuard, OpenVPN), and return routes for any VPN/OPT subnets hosted on `ichabod`:
 
 <CodeBlock title="/etc/axonwall/virt.yaml (hostedEdge section)" language="yaml" code={`hostedEdge:
   enabled: true
@@ -85,30 +85,30 @@ Configure `hostedEdge` with `hostname: zeus`, dual LAN IPs (`10.11.5.3/24` manag
     bridgeName: br-lan
     hostDevices:
       - enp3s0
-    edgeAddress: 10.11.5.1/24       # Default gateway VIP for LAN clients
-    edgeMgmtAddress: 10.11.5.3/24   # Fixed management & Keepalived probe IP (zeus)
-    hostAddress: 10.11.5.2/24       # ichabod Hub mTLS IP (wss://10.11.5.2:2966)
+    edgeAddress: 10.0.0.1/24       # Default gateway VIP for LAN clients
+    edgeMgmtAddress: 10.0.0.3/24   # Fixed management & Keepalived probe IP (zeus)
+    hostAddress: 10.0.0.2/24       # ichabod Hub mTLS IP (wss://10.0.0.2:2966)
     ipv6Mode: delegated
   portForwards:
     - proto: tcp
       wanPort: 443
-      targetIp: 10.11.5.2
+      targetIp: 10.0.0.2
       targetPort: 443
       comment: HAProxy HTTPS Ingress
     - proto: udp
       wanPort: 51280
-      targetIp: 10.11.5.2
+      targetIp: 10.0.0.2
       targetPort: 51280
       comment: WireGuard wg0
   routes:
     - destination: 10.11.4.0/24
-      gateway: 10.11.5.2
+      gateway: 10.0.0.2
       device: eth1
       comment: Return route for WireGuard clients`} />
 
 ## Step 5: Configure `VI_LAN_EDGE_FAILOVER` & Internal DNS for `zeus`
 
-Set Keepalived to `role: backup` watching `trackHostedEdgeIp: 10.11.5.3` so `ichabod` stays in `FAULT` while `zeus` is healthy, and add a DNS host override so `zeus.thalhalla.net` resolves to `10.11.5.3`:
+Set Keepalived to `role: backup` watching `trackHostedEdgeIp: 10.0.0.3` so `ichabod` stays in `FAULT` while `zeus` is healthy, and add a DNS host override so `zeus.thalhalla.net` resolves to `10.0.0.3`:
 
 <CodeBlock title="/etc/axonwall/ha.yaml & /etc/axonwall/services.yaml snippets" language="yaml" code={`# /etc/axonwall/ha.yaml
 ha:
@@ -124,8 +124,8 @@ ha:
       priority: 100
       nopreempt: false
       virtualIps:
-        - 10.11.5.1/24
-      trackHostedEdgeIp: 10.11.5.3
+        - 10.0.0.1/24
+      trackHostedEdgeIp: 10.0.0.3
 
 # /etc/axonwall/services.yaml (dns section)
 dns:
@@ -133,7 +133,7 @@ dns:
   hostOverrides:
     - hostname: zeus
       domain: thalhalla.net
-      ip: 10.11.5.3
+      ip: 10.0.0.3
       description: Hosted Edge UKI NGFW (zeus)`} />
 
 <Callout type="warning" title="Keep /etc/axonwall/*.yaml Group Permissions Intact">
@@ -146,10 +146,10 @@ If you edit YAML files directly on disk, keep mode `0660` and ownership `axonwal
 sudo axonwallctl validate
 sudo axonwallctl apply --auto-confirm
 
-# 2. Verify zeus enrolled over mTLS & holds 10.11.5.1 (ichabod holds only 10.11.5.2)
+# 2. Verify zeus enrolled over mTLS & holds 10.0.0.1 (ichabod holds only 10.0.0.2)
 sudo journalctl -u axonwall-controller -n 15 --no-pager | grep -E "Satellite|zeus"
 ip -4 addr show br-lan
-dig +short zeus.thalhalla.net @10.11.5.2
+dig +short zeus.thalhalla.net @10.0.0.2
 
 # 3. Verify br-lan L2 accept rule sits BEFORE scoped ft_fastpath (prevents K3s br_netfilter drops)
 sudo nft list chain inet axonwall forward | head -n 20
