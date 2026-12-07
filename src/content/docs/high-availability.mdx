@@ -590,7 +590,7 @@ Axonwall automatically tunes `net.netfilter.nf_conntrack_tcp_timeout_established
 
 ### Headscale WAN Invites (`vpn.yaml`)
 
-`headscale.wanInvite` replicates cleanly across HA nodes alongside HAProxy configuration (`/etc/haproxy/haproxy.cfg`) and managed TLS certificates. Because dynamic `headscale_wan_window_ports` elements follow the active invite store, sync or copy `/var/lib/axonwall/headscale-invites.json` if issuing WAN invite tokens prior to failover.
+`headscale.wanInvite` replicates cleanly across HA nodes alongside HAProxy configuration (`/etc/haproxy/haproxy.cfg`) and managed TLS certificates. Because dynamic `headscale_wan_window_ports` elements follow the active invite store, sync or copy `/var/lib/axonwall/headscale-invites.json` if issuing WAN invite tokens prior to failover. For full multi-site Tailscale subnet-router setup on top of HA Headscale, see [Multi-DC Headscale Mesh VPN & HA Coordination](/docs/headscale-mesh-vpn).
 
 ### Central Analytics Offload (`system.yaml` / `netflow.yaml`)
 

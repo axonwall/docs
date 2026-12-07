@@ -68,6 +68,10 @@ Dedicated TLS frontend `fe_headscale_wan_invite` pins both TLS SNI and HTTP `Hos
 
 Enable optional kernel-native UDP or TCP SYN port knocking (`headscale_knock_s*` → `headscale_knock_allow_v4/v6`), optional `allowedCidrs` restrictions, and scrypt-hashed 6-digit `requirePin` codes (auto-revoking the invite after 5 wrong guesses). Redemption renders the `tailscale up --login-server=... --authkey=...` command and scannable QR code directly on `/invite/[token]`.
 
+<Callout type="tip" title="Multi-Data Center Subnet Routing & Site-to-Site Mesh">
+Want to interconnect multiple data centers, homelabs, and roaming laptops behind an HA Headscale control plane? Follow the full step-by-step [Multi-DC Headscale Mesh VPN & HA Coordination Guide](/docs/headscale-mesh-vpn).
+</Callout>
+
 <CodeBlock title="/etc/axonwall/vpn.yaml — Headscale WAN Invite & Stateful Port Knocking" language="yaml" code={`headscale:
   enabled: true
   magicDnsDomain: tailnet.example.com

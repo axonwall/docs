@@ -64,6 +64,10 @@ When deploying across multiple hosts, **boot order matters** because downstream 
 Standalone bare-metal perimeter firewalls do not run an installer ISO—you prepare them with a signed hardware-SKU UEFI UKI image (`axonwall-edge-<sku>.efi`) via local ESP/USB + `cidata` partition, diskless iPXE netboot, or BMC Virtual Media. See [Phase 2 of the Production Data Center Guide](/docs/deployment-guides/production-datacenter#bare-metal-uki-prep) or the [Edge UKI Bare-Metal Prep Runbook](/docs/edge-uki-ngfw#bare-metal-prep).
 </Callout>
 
+<Callout type="info" title="Connecting Multiple Sites Over Headscale Mesh VPN">
+Once each site is online, follow the [Multi-DC Headscale Mesh VPN & HA Coordination Guide](/docs/headscale-mesh-vpn) to nominate an HA Headscale hub and connect all sites and roaming devices as subnet routers.
+</Callout>
+
 <Callout type="tip" title="Safety Guardrails Built Into Every Topology">
 Every Hosted Edge deployment uses `Commit-Confirm` gated by an automated synthetic LAN-client `ip netns` forwarding probe (`/v1/diagnostics/forwarding-probe`), scoped `nftables` flowtables that never break `br-lan`/`br-wan` L2 frames under K3s `br_netfilter`, and automatic Keepalived VIP protection checking `zeus` before ever claiming `10.0.0.1`.
 </Callout>

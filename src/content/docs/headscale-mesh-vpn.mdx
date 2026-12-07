@@ -1,0 +1,153 @@
+import { RELEASE_TAG } from '@/lib/release';
+
+# Multi-DC Headscale Mesh VPN & HA Coordination ({RELEASE_TAG})
+
+Axonwall includes a **sovereign, self-hosted Tailscale control plane** powered by **Headscale (`v0.29.4`)** with an embedded **DERP relay** and native **High-Availability SQLite replication**. Instead of configuring brittle point-to-point WireGuard meshes between every site, you can run one highly available Headscale coordination pair and connect every data center, office, homelab, laptop, and phone into a single zero-config WireGuard mesh.
+
+## 1. Architecture Overview
+
+- **Central HA Coordination Pair (`dc-hub-01` & `dc-hub-02`)**: Two Axonwall nodes in Active/Backup VRRP HA sharing a floating WAN VIP (for example `203.0.113.10` / `headscale.example.com`). Keepalived + `axonwalld` ensure `headscale.service` runs **only on the active Master** while SQLite WAL snapshots replicate `/var/lib/axonwall/headscale/db.sqlite` over mTLS (`TCP 9876`) every 5 seconds.
+- **Site Subnet Routers (Data Centers A, B, C, ...)**: Each remote Axonwall appliance runs the `tailscale` agent (`tailscaled`), advertises its non-overlapping local LAN/VLAN CIDRs (e.g. `10.10.0.0/24`, `10.20.0.0/24`, `10.30.0.0/24`), and accepts remote site routes (`--accept-routes`).
+- **Roaming Devices (Laptops, Workstations, Phones)**: Connect from anywhere in the world via `--login-server=https://headscale.example.com:8443 --accept-routes` or via 1-click `/invite/[token]` onboarding links.
+- **Zero Single-Path Dependency**: If Site B and Site C cannot yet reach each other directly over UDP, traffic automatically relays over your HA embedded DERP server on `:8443`. Later, once a direct fiber or WAN route is opened between Site B and Site C, Tailscale upgrades that path to direct encrypted UDP WireGuard automatically with zero Headscale changes.
+
+| Site / Node | Role | Public WAN / VIP | Advertised Local Subnets | Tailnet Mesh IP |
+| --- | --- | --- | --- | --- |
+| `dc-hub-01` / `dc-hub-02` | Central HA Coordination + DERP + Subnet Router | `headscale.example.com:8443` (`203.0.113.10`) | `10.0.0.0/24` | `100.64.0.x` |
+| `dc-row1-gw` (Site B) | Axonwall Subnet Router | Any ISP / NAT WAN | `10.10.0.0/24, 10.11.0.0/24` | `100.64.0.y` |
+| `dc-row2-gw` (Site C) | Axonwall Subnet Router | Any ISP / NAT WAN | `10.20.0.0/24` | `100.64.0.z` |
+| `admin-laptop` | Roaming WireGuard Client | Dynamic WAN / Cellular | None (`--accept-routes`) | `100.64.0.w` |
+
+<Callout type="warning" title="Plan Non-Overlapping Subnets Before Joining">
+Ensure every data center or homelab uses distinct LAN CIDRs (such as `10.0.0.0/24`, `10.10.0.0/24`, `10.20.0.0/24`). Overlapping `192.168.1.0/24` subnets across two sites cannot both be routed simultaneously into the same mesh without NAT.
+</Callout>
+
+---
+
+## Step 1: Prepare the Central HA Coordination Server
+
+Perform Steps 1–3 on your **Primary HA Coordination Master** (`dc-hub-01`). Your Backup HA node (`dc-hub-02`) receives `vpn.yaml`, HAProxy/ACME certificates, and `/var/lib/axonwall/headscale/db.sqlite` automatically.
+
+1. Install and enable both `headscale` (coordination server + embedded DERP) and `tailscale` (so the hub host itself can also act as a subnet router for its local LAN):
+
+<CodeBlock title="On Primary HA Master: Install Headscale & Tailscale Plugins" language="bash" code={`sudo axonwallctl plugin install headscale tailscale
+sudo axonwallctl plugin enable headscale tailscale high-availability`} />
+
+2. Ensure `/etc/axonwall/ha.yaml` includes `/var/lib/axonwall/headscale/db.sqlite` in `ha.sqliteSync.databases` so both HA peers stay synchronized across failovers (see [High Availability Docs](/docs/high-availability)).
+3. Provision a valid public TLS certificate for your Headscale hostname (for example `headscale.example.com`) under **System → Certificates & ACME** (`/security/acme`), producing `/etc/axonwall/certs/headscale_example_com.pem` (or `hub.pem`).
+
+---
+
+## Step 2: Expose Headscale Control Plane on WAN (Always-On Multi-DC Mode)
+
+By default, Axonwall keeps WAN ports closed at rest (`autoWindow: true` only opens `/invite/*` when invites are pending). For a **permanent multi-DC mesh** where remote site gateways and laptops need to reconnect at any time, enable **Co-Host Headscale Control Plane** with **Auto-Close Window disabled**:
+
+1. Open **VPN & Mesh → Mesh VPN (Headscale)** (`/vpn/mesh`) on your Primary HA Hub.
+2. Set **Control Plane** to **Enabled**, enter **Public Control Server URL** (`https://headscale.example.com:8443`), and expand **WAN Invite Access & Port Knocking**.
+3. Click **Apply Multi-DC Always-On Preset** (or set **Public Invite Hostname**, **WAN HTTPS Bind Port** `8443`, uncheck **Auto-Close Window**, and check **Co-Host Headscale Control Plane**).
+4. Click **Save Settings** so `axonwallctl` compiles HAProxy (`fe_headscale_wan_invite`) and `nftables` WAN allow rules cleanly.
+
+<CodeBlock title="Equivalent /etc/axonwall/vpn.yaml Configuration" language="yaml" code={`headscale:
+  enabled: true
+  magicDnsDomain: tailnet.example.com
+  serverUrl: https://headscale.example.com:8443
+  allowSelfRegistration: true
+  defaultKeyExpiryHours: 24
+  wanInvite:
+    enabled: true
+    hostname: headscale.example.com
+    bindPort: 8443
+    certName: headscale_example_com    # Maps to /etc/axonwall/certs/<certName>.pem
+    autoWindow: false                  # Always-on for multi-DC gateways & roaming clients
+    requirePin: false
+    allowedCidrs: []
+    exposeHeadscaleControl: true       # Routes /ts2021, /key, /noise, /derp, /register/`} />
+
+<Callout type="tip" title="Firewall Ports for Direct UDP Peer-to-Peer">
+HAProxy terminates Headscale control (`https://headscale.example.com:8443`) and DERP relay over TLS `8443`. Optionally allow **UDP `41641`** (Tailscale WireGuard) and **UDP `3478`** (STUN) on your WAN edge so peers upgrade from DERP relay to direct encrypted UDP flows automatically.
+</Callout>
+
+---
+
+## Step 3: Create the `gateways` User & Reusable Pre-Auth Key
+
+Keep site infrastructure gateways cleanly separated from human users by enrolling them under a dedicated `gateways` user:
+
+- **Via Web UI (`/vpn/mesh`)**: Open the **Site-to-Site & Gateways** tab and click **Create 'gateways' User & Reusable Key**. This creates the `gateways` namespace (if missing), mints a reusable 7-day key, and populates the **Site Gateway Join Command Generator**.
+- **Via CLI (on Primary HA Hub)**:
+
+<CodeBlock title="CLI Alternative: Create gateways User & Reusable Pre-Auth Key" language="bash" code={`sudo headscale users create gateways
+sudo headscale preauthkeys create --user gateways --reusable --expiration 168h`} />
+
+---
+
+## Step 4: Join Each Data Center Axonwall Appliance as a Subnet Router
+
+Run the following on **each** Axonwall appliance (including your Hub appliance itself if its local LAN should be reachable across sites). You can generate the exact pre-quoted command directly inside `/vpn/mesh` → **Site-to-Site & Gateways**:
+
+<CodeBlock title="Join Site A, Site B & Site C Axonwall Gateways to the Central Hub" language="bash" code={`# 1. Install and enable the Tailscale agent plugin on each Axonwall host
+sudo axonwallctl plugin install tailscale
+sudo axonwallctl plugin enable tailscale
+
+# 2. Example: Join Site A (Central Hub local subnets 10.0.0.0/24)
+sudo tailscale up \\
+  --login-server='https://headscale.example.com:8443' \\
+  --authkey='<REUSABLE_GATEWAY_KEY>' \\
+  --hostname='site-a-gw' \\
+  --advertise-routes='10.0.0.0/24' \\
+  --accept-routes
+
+# 3. Example: Join Site B (10.10.0.0/24) and Site C (10.20.0.0/24)
+sudo tailscale up \\
+  --login-server='https://headscale.example.com:8443' \\
+  --authkey='<REUSABLE_GATEWAY_KEY>' \\
+  --hostname='site-b-gw' \\
+  --advertise-routes='10.10.0.0/24' \\
+  --accept-routes`} />
+
+<Callout type="info" title="Ensure IP Forwarding & nftables Permit tailscale0 Transit">
+Axonwall enables `net.ipv4.ip_forward = 1` automatically when acting as a router. Verify `iifname "tailscale0"` / `oifname "tailscale0"` forwarding rules in `/etc/axonwall/firewall.yaml` match your security policy between sites.
+</Callout>
+
+---
+
+## Step 5: Approve Advertised Subnets & Verify Cross-Site Traffic
+
+Tailscale nodes cannot advertise internal subnets into the mesh until the Headscale coordinator approves them:
+
+1. In `/vpn/mesh`, open the **Site-to-Site & Gateways** tab (or **Machines** tab).
+2. Each joined site router shows its advertised CIDRs as **amber `(pending)`** badges. Click **Approve Pending** next to each gateway (or run `sudo headscale nodes list-routes` / `sudo headscale routes enable -r <id>`).
+3. Verify mesh connectivity and direct-vs-DERP path selection:
+
+<CodeBlock title="Verify Multi-DC Mesh Nodes, Approved Routes & Cross-Site Ping" language="bash" code={`# On any joined Axonwall gateway:
+tailscale status
+tailscale netcheck
+
+# Confirm remote DC subnets appear in kernel routing table (table 52):
+ip route show table 52
+
+# Ping across data centers over the encrypted mesh:
+ping -c 3 10.10.0.2
+ping -c 3 10.20.0.2`} />
+
+---
+
+## Step 6: Connect Laptops, Desktops & Phones from Anywhere
+
+Once your site gateways are online and routes are approved, any personal device can reach every site seamlessly:
+
+- **One-Click Onboarding Link**: On `/vpn/mesh` → **People & Invites**, click **Add / Invite Person** to generate an `/invite/[token]` onboarding URL (with QR code + OS-specific install commands).
+- **Direct CLI Join**:
+
+<CodeBlock title="Connect a Roaming Linux / macOS / Windows Workstation" language="bash" code={`# Linux / macOS
+sudo tailscale up --login-server='https://headscale.example.com:8443' --accept-routes
+
+# Windows (PowerShell as Administrator)
+& "C:\\Program Files\\Tailscale\\tailscale.exe" up --login-server='https://headscale.example.com:8443' --accept-routes`} />
+
+---
+
+## Step 7: HA Failover & Upgrading to Direct Inter-DC Paths Later
+
+- **Control-Plane Failover**: Because both HA masters replicate `/var/lib/axonwall/headscale/db.sqlite` and share the floating WAN VIP (`headscale.example.com`), promoting the Standby Master keeps every gateway node key, MagicDNS record, and approved route intact without re-enrolling any site.
+- **Isolated Data Centers vs Direct Cross-Connects**: When two data centers have no direct L2/L3 path between them (or sit behind strict carrier NAT/firewalls), Tailscale transparently relays encrypted WireGuard packets through your HA DERP server on `:8443`. When you later provision a direct path or cross-connect between two sites, Tailscale's ICE/DERP disco probes detect the direct UDP path and upgrade traffic automatically with **zero configuration changes**.

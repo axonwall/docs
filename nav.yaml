@@ -203,6 +203,10 @@ sections:
         anchor: "headscale-wan-invites"
         badge: "New"
         status: live
+      - title: "Multi-DC Headscale Mesh VPN"
+        slug: "headscale-mesh-vpn"
+        badge: "Mesh"
+        status: live
 
   - title: "Identity, OpenLDAP & SSO"
     entries:
