@@ -120,6 +120,12 @@ sections:
         anchor: "daemon"
         status: live
 
+  - title: "Plugins"
+    entries:
+      - title: "Custom plugin repos"
+        slug: "custom-plugin-repos"
+        status: live
+
   - title: "High Availability (HA)"
     entries:
       - title: "Cluster Overview & 6-Plane Sync"
