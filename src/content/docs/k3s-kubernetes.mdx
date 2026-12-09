@@ -190,3 +190,13 @@ spec:
 ## Central Analytics Stack (`axonwall-analytics` Helm Chart)
 
 Dedicated `k3s-storage` appliances can deploy the bundled `deploy/k8s/helm/axonwall-analytics` Helm chart backed by `axonwall-zfs-local` StorageClasses (via `values-homelab.yaml`, `values-standard.yaml`, or `values-enterprise.yaml`, or automatically during firstboot via `packaging/k3s-storage/02-axonwall-analytics-helmchart.yaml.example`). It deploys ClickHouse, VictoriaMetrics, VictoriaLogs, unprivileged `axonwalld --mode=collector`, and `axonwall-controller` so edge gateways stay free to route packets.
+
+<a id="edge-443-haproxy"></a>
+
+## Sharing Port 443 with HAProxy & Edge SNI Multiplexing (`/routing/haproxy`)
+
+When an AxonWall edge node runs both local HTTPS services (such as Caddy for `portal.axonwall.com`, `mesh.axonwall.com`, `vox.axonwall.com`, and `watch.axonwall.com`) and K3s `ingress-nginx`, use **Routing → HAProxy & Edge 443** (`/routing/haproxy`) to put HAProxy in charge of `:443`:
+
+1. Click **Load Edge 443 Preset** to configure HAProxy in `mode tcp` with SNI inspection (`req.ssl_hello_type 1`), routing Caddy hostnames to `127.0.0.1:8443` and forwarding all other `:443` traffic to `ingress-nginx-controller` (`127.0.0.1:31121`).
+2. Move Caddy to `https_port 8443` (`bind 127.0.0.1`) and exclude the edge node from K3s `svclb` (`k3s kubectl label node <edge-node> svccontroller.k3s.cattle.io/enablelb=false --overwrite`) so `CNI-HOSTPORT-DNAT` does not intercept `:443`.
+3. `axonwalld` validates `node-label` arrays in `k3s config.yaml` bundles automatically.

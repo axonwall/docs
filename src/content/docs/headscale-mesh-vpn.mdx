@@ -151,3 +151,13 @@ sudo tailscale up --login-server='https://headscale.example.com:8443' --accept-r
 
 - **Control-Plane Failover**: Because both HA masters replicate `/var/lib/axonwall/headscale/db.sqlite` and share the floating WAN VIP (`headscale.example.com`), promoting the Standby Master keeps every gateway node key, MagicDNS record, and approved route intact without re-enrolling any site.
 - **Isolated Data Centers vs Direct Cross-Connects**: When two data centers have no direct L2/L3 path between them (or sit behind strict carrier NAT/firewalls), Tailscale transparently relays encrypted WireGuard packets through your HA DERP server on `:8443`. When you later provision a direct path or cross-connect between two sites, Tailscale's ICE/DERP disco probes detect the direct UDP path and upgrade traffic automatically with **zero configuration changes**.
+
+---
+
+## Multi-Connection WireGuard & `.conf` Import (`/vpn/wireguard`)
+
+To connect an AxonWall node to external WireGuard endpoints (such as a remote Eluvix server) alongside `wg0` and K3s `flannel-wg`:
+
+- Open **VPN → WireGuard VPN** (`/vpn/wireguard`) → **Additional WireGuard Connections**.
+- Upload or paste a standard `wg-quick` `.conf` file into `wg1`–`wg99` and click **Parse, Import & Apply**.
+- AxonWall automatically strips `DNS` directives (to protect `/etc/resolv.conf`), selects a non-conflicting `ListenPort` if omitted, and warns if `AllowedIPs` contains `0.0.0.0/0` or `ListenPort = 51820`.
