@@ -50,7 +50,7 @@ export function DocsShell({
 
   return (
     <div className="min-h-screen bg-[#080c14] text-zinc-100 flex flex-col">
-      <header className="sticky top-0 z-40 h-14 shrink-0 border-b border-zinc-800/90 bg-[#080c14]/95 backdrop-blur px-4 sm:px-6 flex items-center justify-between">
+      <header className="sticky top-0 z-40 h-14 shrink-0 axon-brickwall-subtle border-b border-emerald-500/25 px-4 sm:px-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
             type="button"
