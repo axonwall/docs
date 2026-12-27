@@ -1,67 +1,81 @@
 @import "tailwindcss";
 
-/* Theme variables consumed by the MDX components (Callout, CodeBlock,
-   DeploymentCharts), which were ported from axonwall.com's docs shell.
-   Values mirror the site's default (dark) theme so the components render
-   the same on docs.axonwall.com. */
 :root {
-  --theme-bg: #09090b;
-  --theme-text: #f4f4f5;
-  --theme-text-muted: #a1a1aa;
-  --theme-card: #18181b;
-  --theme-border: #27272a;
+  --theme-bg: #080c14;
+  --theme-text: #f1f5f9;
+  --theme-text-muted: #94a3b8;
+  --theme-card: #0e1526;
+  --theme-border: #1e293b;
   --theme-accent: #10b981;
   --theme-accent-hover: #34d399;
   --theme-ring: #06b6d4;
 }
 
-/* Minimal prose styling for MDX content. The site (axonwall.com) owns the
-   full docs theme; this is a placeholder shell for the docs repo's own
-   Pages build (docs.axonwall.com). */
+html {
+  scroll-padding-top: 4.5rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--theme-ring, #06b6d4);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: #064e3b;
+  color: #a7f3d0;
+}
+
+/* Read-register prose styling (72ch measure, crisp emerald links & tables) */
 .mdx-content {
-  line-height: 1.7;
+  line-height: 1.72;
+  max-width: 72ch;
 }
 
 .mdx-content h1 {
-  font-size: 1.875rem;
+  font-size: 1.95rem;
   font-weight: 700;
   letter-spacing: -0.025em;
+  color: #f8fafc;
   margin: 0 0 1rem;
 }
 
 .mdx-content h2 {
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   font-weight: 600;
-  letter-spacing: -0.025em;
-  margin: 2rem 0 0.75rem;
+  letter-spacing: -0.02em;
+  color: #f1f5f9;
+  margin: 2.25rem 0 0.75rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid #1e293b;
 }
 
 .mdx-content h3 {
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-weight: 600;
-  margin: 1.5rem 0 0.5rem;
+  color: #e2e8f0;
+  margin: 1.6rem 0 0.5rem;
 }
 
 .mdx-content p {
-  margin: 0.75rem 0;
-  color: var(--color-zinc-300);
+  margin: 0.85rem 0;
+  color: #cbd5e1;
 }
 
 .mdx-content a {
-  color: var(--color-sky-400);
+  color: #34d399;
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-underline-offset: 3px;
 }
 
 .mdx-content a:hover {
-  color: var(--color-sky-300);
+  color: #6ee7b7;
 }
 
 .mdx-content ul,
 .mdx-content ol {
-  margin: 0.75rem 0;
+  margin: 0.85rem 0;
   padding-left: 1.5rem;
-  color: var(--color-zinc-300);
+  color: #cbd5e1;
 }
 
 .mdx-content ul {
@@ -73,37 +87,51 @@
 }
 
 .mdx-content li {
-  margin: 0.25rem 0;
+  margin: 0.3rem 0;
 }
 
 .mdx-content code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.875em;
-  background: var(--color-zinc-800);
+  background: #0e1526;
+  border: 1px solid #1e293b;
+  color: #67e8f9;
   border-radius: 0.375rem;
   padding: 0.125rem 0.375rem;
 }
 
+.mdx-content pre {
+  background: #0e1526;
+  border: 1px solid #1e293b;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  overflow-x: auto;
+  margin: 1.25rem 0;
+}
+
 .mdx-content pre code {
   background: transparent;
+  border: 0;
   padding: 0;
+  color: #e2e8f0;
 }
 
 .mdx-content table {
   width: 100%;
-  margin: 1rem 0;
+  margin: 1.25rem 0;
   border-collapse: collapse;
   font-size: 0.875rem;
 }
 
 .mdx-content th,
 .mdx-content td {
-  border: 1px solid var(--color-zinc-800);
-  padding: 0.5rem 0.75rem;
+  border: 1px solid #1e293b;
+  padding: 0.55rem 0.8rem;
   text-align: left;
 }
 
 .mdx-content th {
-  background: var(--color-zinc-900);
+  background: #0e1526;
+  color: #f8fafc;
   font-weight: 600;
 }
